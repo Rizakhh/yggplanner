@@ -1512,13 +1512,13 @@
   // ----- Pets (mascotes): o equipado sempre conta com o bônus da Lealdade Alta -----
   var petById = {}; (Y.pets || []).forEach(function (p) { petById[p.id] = p; });
   var petQ = '';
-  function petKey(p) { return (p.n + ' ' + p.egg + ' ' + p.t.join(' ')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function petKey(p) { return (p.n + ' ' + p.id + ' ' + p.egg + ' ' + p.t.join(' ')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function petPanel() {
     var cur = petById[b.pet], box = h('div', { class: 'petl' }), cnt = h('small', { class: 'mut' });
-    var q = h('input', { type: 'search', class: 'petq', placeholder: 'Buscar pet ou bônus (ex.: crítico, Vento, HP)…', value: petQ, on: { input: function () { petQ = q.value; draw(); } } });
+    var q = h('input', { type: 'search', class: 'petq', placeholder: 'Buscar pet, ID ou bônus (ex.: crítico, Vento, HP)…', value: petQ, on: { input: function () { petQ = q.value; draw(); } } });
     function card(p, on) {
       return h('div', { class: 'petc' + (on ? ' on' : '') }, [
-        h('div', { class: 'peth' }, [itemIcon(p.id), h('span', { class: 'petn' }, [h('b', null, [p.n]), h('small', null, [p.egg + (p.food ? ' · come ' + p.food : '')])]),
+        h('div', { class: 'peth' }, [itemIcon(p.id), h('span', { class: 'petn' }, [h('b', null, [p.n, ' ', idTag(p)]), h('small', null, [p.egg + (p.food ? ' · come ' + p.food : '')])]),
           h('button', { class: on ? 'on' : '', title: on ? 'Tirar o pet' : 'Equipar este pet (bônus da Lealdade Alta)', on: { click: function () { b.pet = on ? 0 : p.id; refresh(true); } } }, [on ? 'Remover' : 'Equipar'])]),
         h('div', { class: 'pett' }, [h('small', null, ['Lealdade Alta'])].concat(p.t.map(function (l) { return h('div', null, [l]); })))]);
     }
