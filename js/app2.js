@@ -2890,17 +2890,20 @@
   var TAGC = { farm: '#74b85a', chefe: '#d0613f', iniciante: '#5f8de0', pvp: '#a274d8', suporte: '#e6c86b', endgame: '#e8c477' };
   var tutF = { cls: 'cur', tag: null, q: '' };
   function verCmp(a, b2) { a = String(a || '0').split('.'); b2 = String(b2 || '0').split('.'); for (var i = 0; i < 3; i++) { var d = (+a[i] || 0) - (+b2[i] || 0); if (d) return d; } return 0; }
+  // aceita qualquer formato do Importar: JSON, código do Exportar ou link do botão Link (#b=…); link curto não (precisa abrir no navegador)
   function destBuild(d) {
-    var o = d.code ? fromCode(d.code) : Object.assign({}, d.build || {});
-    o.cls = o.cls || d.cls; if (!o.name) o.name = d.t; if (d.lv && !o.lv) o.lv = d.lv; if (d.sex && !o.sex) o.sex = d.sex;
-    return ensure(o);
+    return (d.code ? readCode(d.code) : Promise.resolve(Object.assign({}, d.build || {}))).then(function (o) {
+      o.cls = o.cls || d.cls; if (!o.name) o.name = d.t; if (d.lv && !o.lv) o.lv = d.lv; if (d.sex && !o.sex) o.sex = d.sex;
+      return ensure(o);
+    });
   }
   function openDest(d) {
     var lib = libGet();
     if (!(curId && lib[curId] && savedSnap === snap()) && !confirm('Abrir “' + d.t + '”? A build atual tem alterações não salvas e será substituída.')) return;
-    try { b = destBuild(d); } catch (e) { toast('Não foi possível abrir a build: ' + e.message); return; }
-    curId = null; savedSnap = null; try { localStorage.removeItem(CUR); } catch (e) { }
-    simRes = null; closeModal(); syncHeader(); refresh(); updateState(); goTab('guide'); toast('Build de ' + ((TUT[d.tutor] || {}).n || 'tutor') + ' aberta');
+    destBuild(d).then(function (o) {
+      b = o; curId = null; savedSnap = null; try { localStorage.removeItem(CUR); } catch (e) { }
+      simRes = null; closeModal(); syncHeader(); refresh(); updateState(); goTab('guide'); toast('Build de ' + ((TUT[d.tutor] || {}).n || 'tutor') + ' aberta');
+    }, function (e) { toast('Não foi possível abrir a build: ' + e.message); });
   }
   function tutAvatar(k, cls) { var t = TUT[k] || {}; return h('span', { class: 'tav ' + (cls || ''), style: '--lc:' + Y.lineColor(t.cls || 'nov') }, [spriteEl(t.cls || 'nov', 'head', t.sex)]); }
   function tagChip(tg) { var c = TAGC[String(tg).toLowerCase()]; return h('span', { class: 'ttag', style: c ? '--tc:' + c : '' }, [tg]); }
@@ -2920,7 +2923,7 @@
           old ? h('span', { class: 'dold', title: 'O planner e o jogo mudaram desde que esta build foi montada. Confira os valores antes de seguir.' }, ['⚠ Montada na v' + d.v + ': pode estar desatualizada']) : null]),
         h('div', { class: 'dact' }, [
           h('button', { class: 'pri', on: { click: function () { openDest(d); } } }, ['Abrir no planner ▸']),
-          h('button', { class: 'ghost', title: 'Copia o link desta build', on: { click: function () { copyLink(destBuild(d)); } } }, ['Link'])])])]);
+          h('button', { class: 'ghost', title: 'Copia o link desta build', on: { click: function () { destBuild(d).then(copyLink, function (e) { toast('Não foi possível gerar o link: ' + e.message); }); } } }, ['Link'])])])]);
     card.addEventListener('mousemove', function (e) { var r = card.getBoundingClientRect(); card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return card;
   }

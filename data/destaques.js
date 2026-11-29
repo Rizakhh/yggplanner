@@ -12,7 +12,8 @@
      principal true = fica fixada no topo da classe
      lv        nível da build                                     v    versão do planner em que foi montada
      d         data (AAAA-MM-DD)                                  desc resumo curto
-     code      código do botão Link ou Exportar (o link inteiro também serve)
+     code      o que o Importar aceita: código do Exportar, JSON ou o link longo do botão Link (#b=…).
+               Link curto (da.gd, spoo.me) não serve: abra-o no navegador e use "Enviar minha build".
      build     alternativa ao code: objeto parcial da build ({ cls, lv, name, ... })
      exemplo   true = card de demonstração (apague quando entrarem as builds reais) */
 window.YGG = window.YGG || {};
