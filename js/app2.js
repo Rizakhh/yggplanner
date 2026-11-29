@@ -4,7 +4,7 @@
   var Y = window.YGG, E = Y.E, D = Y.D;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var LS = 'yggplanner.v1';
-  var b, R, tab = 'guide', selSlot = 'weapon', simRes = null;
+  var b, R, RC = null, tab = 'guide', selSlot = 'weapon', simRes = null;
   var STN = { str: 'FOR', agi: 'AGI', vit: 'VIT', int: 'INT', dex: 'DES', luk: 'SOR' };
   var TRN = { pow: 'POD', sta: 'STA', wis: 'SAB', spl: 'FEI', con: 'CON', crt: 'CRV' };
   var TRD = { pow: 'P.ATQ', sta: 'RES', wis: 'MRES', spl: 'S.ATQM', con: 'HIT/FLEE', crt: 'C.RATE / H.PLUS' };
@@ -131,7 +131,7 @@
     o.sim = Object.assign({ mon: null, n: 1, farm: false, maxT: 120, mobDelay: 1.5, mobEle: 'Neutro', healPs: 0, spRegen: 1, rot: [], runs: 100 }, o.sim || {});
     o.tree = o.tree || {}; o.guides = o.guides || {}; o.sex = o.sex === 'f' ? 'f' : 'm';
     o.caos = Object.assign({ n: {}, side: 'yang', fury: 0 }, o.caos || {}); o.caos.n = o.caos.n || {}; o.caos.jw = o.caos.jw || [];
-    o.cons = o.cons || []; o.xsk = o.xsk || {};
+    o.cons = o.cons || []; o.xsk = o.xsk || {}; o.pet = +o.pet || 0;
     o.stage = o.stage === 0 || o.stage === 1 ? o.stage : 2; o.stages = o.stages && typeof o.stages === 'object' && !Array.isArray(o.stages) ? o.stages : {}; o.stages[o.stage] = null;
     if (!o.opt.zone2) o.opt.zone2 = o.opt.traits ? 'sombrio' : 'normal';
     o.opt.traits = o.opt.zone2 === 'sombrio' || o.opt.zone2 === 'inferno'; o.opt.zone = o.opt.traits;
@@ -206,7 +206,7 @@
   function load() { try { var s = localStorage.getItem(LS); if (s) return ensure(JSON.parse(s)); } catch (e) { } return ensure(); }
   // ---------- etapas de progressão (Início / Meio / Fim do Jogo) ----------
   // a etapa ativa fica nos campos normais da build; as outras ficam guardadas em b.stages[i]
-  var STG = ['Início', 'Meio do Jogo', 'Fim do Jogo'], STK = ['lv', 'stats', 'traits', 'bonusPts', 'bonusTraitPts', 'eq', 'tree', 'skills', 'buffs'];
+  var STG = ['Início', 'Meio do Jogo', 'Fim do Jogo'], STK = ['lv', 'stats', 'traits', 'bonusPts', 'bonusTraitPts', 'eq', 'tree', 'skills', 'buffs', 'pet'];
   function cl(x) { return x === undefined ? x : JSON.parse(JSON.stringify(x)); }
   function stageSnap(o) { var r = {}; STK.forEach(function (k) { r[k] = cl(o[k]); }); return r; }
   function setStage(i) {
@@ -220,7 +220,7 @@
   var stgCache = {};
   function stageBuild(i) {
     if (i === b.stage) return b; var st = b.stages[i]; if (!st) return null;
-    var o = cl(b); STK.forEach(function (k) { if (st[k] !== undefined) o[k] = cl(st[k]); }); return ensure(o);
+    var o = cl(b); STK.forEach(function (k) { if (st[k] !== undefined) o[k] = cl(st[k]); }); o.stage = i; return ensure(o);
   }
   function stageR(i) {
     if (i === b.stage) return R; var o = stageBuild(i); if (!o) return null;
@@ -301,7 +301,7 @@
   function packB(o) { o = cl(o); if (o.stages) o.stages[o.stage] = null; return diff(o, baseFor(o)) || {}; }
   function unpackB(p) { return merge(baseFor(p), p); }
   // formato "y": como o "z", mas com nomes de campo curtos e as linhas de bônus como listas [t,p,v,d]
-  var KT = { v: 'V', name: 'n', cls: 'c', lv: 'l', stats: 's', traits: 't', bonusPts: 'bp', bonusTraitPts: 'bt', eq: 'e', buffs: 'b', skills: 'k', extra: 'x', opt: 'o', sim: 'm', tree: 'r', guides: 'g', sex: 'S', caos: 'C', cons: 'N', xsk: 'X', stage: 'G', stages: 'H' };
+  var KT = { v: 'V', name: 'n', cls: 'c', lv: 'l', stats: 's', traits: 't', bonusPts: 'bp', bonusTraitPts: 'bt', eq: 'e', buffs: 'b', skills: 'k', extra: 'x', opt: 'o', sim: 'm', tree: 'r', guides: 'g', sex: 'S', caos: 'C', cons: 'N', xsk: 'X', stage: 'G', stages: 'H', pet: 'P' };
   var KQ = { id: 'i', ref: 'r', rar: 'a', tier: 't', lines: 'l', cards: 'c', gem: 'g', jlines: 'j', ench: 'e' };
   function inv(m) { var r = {}; Object.keys(m).forEach(function (k) { r[m[k]] = k; }); return r; }
   var KT2 = inv(KT), KQ2 = inv(KQ);
@@ -393,7 +393,16 @@
   function toCode(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function fromCode(s) { s = s.trim(); var m = s.match(/#b=([^&\s]+)/); if (m) s = decodeURIComponent(m[1]); if (s[0] === '{') return JSON.parse(s); return JSON.parse(decodeURIComponent(escape(atob(s)))); }
 
-  function recompute() { R = E.compute(b); }
+  // a Árvore do Caos (nós, Ascensão e joias) só vale na etapa Fim do Jogo; nas outras, RC guarda o cálculo com ela para mostrar a diferença
+  function caosAny(bb) { return !!(bb.caos && (Object.keys(bb.caos.n || {}).length || (bb.caos.jw || []).some(Boolean) || bb.caos.yy)); }
+  function caosOn(bb) { return bb.stage === 2 || !!bb._caosForce; }
+  function recompute() { R = E.compute(b); RC = null; if (!caosOn(b) && caosAny(b)) { var o = cl(b); o._caosForce = 1; RC = E.compute(o); } }
+  var COFF = 'Bônus da Árvore do Caos que não está sendo somado: a árvore só vale na etapa Fim do Jogo.';
+  // diferença (em vermelho, entre parênteses) entre o valor com a Árvore do Caos e o valor atual
+  function cOff(get, dg, suf) {
+    if (!RC) return null; var a = +get(R) || 0, c = +get(RC) || 0, d = c - a; if (Math.abs(d) < 1e-9) return null;
+    return h('span', { class: 'coff', title: COFF }, [' (' + (d > 0 ? '+' : '') + fmt(d, dg || 0) + (suf || '') + ')']);
+  }
   function refresh(full) { recompute(); save(); drawStats(); if (full) drawTab(); }
 
   // ---------- cabeçalho ----------
@@ -539,7 +548,7 @@
       afterCast: ['def', 'Redução de pós-conjuração', pct(v, true), 43], spCost: ['def', 'Custo de SP das habilidades', pct(v), 44], aspdPct: ['def', 'Velocidade de ataque', pct(v), 45], aspd: ['def', 'Velocidade de ataque (fixa)', fl(v), 46],
       critPct: ['def', 'Chance de crítico', pct(v), 47], hitPct: ['def', 'Precisão percentual', pct(v), 48], fleePct: ['def', 'Esquiva percentual', pct(v), 49], perfHit: ['def', 'Precisão perfeita', pct(v), 50],
       healPct: ['def', 'Cura recebida', pct(v), 51], potHeal: ['def', 'Cura das poções', pct(v), 52], regenHp: ['def', 'Regeneração de HP', pct(v), 53], regenSp: ['def', 'Regeneração de SP', pct(v), 54],
-      moveSpd: ['def', 'Velocidade de movimento', pct(v), 55], uninterrupt: ['def', 'Conjuração ininterrupta', '✓', 56], critDouble: ['def', 'Crítico duplo', '✓', 57],
+      moveSpd: ['def', 'Velocidade de movimento', pct(v), 55], uninterrupt: ['def', 'Conjuração ininterrupta', '✓', 56], noSizePen: ['def', 'Sem penalidade de tamanho da arma', '✓', 56], critDouble: ['def', 'Crítico duplo', '✓', 57],
       expPct: ['exp', 'EXP de abate', pct(v), 1], expBoss: ['exp', 'EXP de chefe', pct(v), 2], expCaos: ['exp', 'Experiência do Caos', pct(v), 3], expCaosParty: ['exp', 'Experiência do Caos em grupo', pct(v), 4],
       dropPct: ['exp', 'Chance de drop', pct(v), 5], zenyBag: ['exp', 'Sacola de Zeny', '+' + fmt(v, 1) + '‰', 8], zenyKill: ['exp', 'Zeny por monstro abatido', fl(v), 9],
       zenyBagSomb: ['exp', 'Sacola de Zeny no Sombrio (pontos)', fl(v), 10], zenyBagInf: ['exp', 'Sacola de Zeny no Inferno e Abismo (pontos)', fl(v), 11],
@@ -574,20 +583,24 @@
     d.appendChild(h('div', { class: 'sbody' }, kids));
     return d;
   }
-  function srow(k, v, cls, tip) { var r = h('div', { class: 'srow' }, [h('span', null, [k]), h('b', { class: cls || '' }, [v])]); if (tip) r.title = tip; return r; }
+  function srow(k, v, cls, tip, ex) { var r = h('div', { class: 'srow' }, [h('span', null, [k]), h('b', { class: cls || '' }, [v, ex || null])]); if (tip) r.title = tip; return r; }
   function statPanel(el, wA) {
     var B = R.B, z = D.zoneOf ? D.zoneOf(b) : {};
     var atkStatus = R.batk * 2, atkEq = wA + R.refAtk + R.equipAtk;
+    function atq(r) { return r.batk * 2 + r.wAtkBase + r.refAtk + r.equipAtk; }
     var main = [
-      srow('ATQ', fmt(atkStatus + atkEq), '', 'Status ×2 (' + fmt(atkStatus) + ') + arma, refino e equipamentos (' + fmt(atkEq) + ')'),
-      srow('ATQ Mágico', fmt(R.matk)), srow('P.ATQ', fmt(R.patk)), srow('S.ATQM', fmt(R.smatk)),
-      srow('DEF', fmt(R.def + R.def2), '', 'Equipamentos ' + fmt(R.def) + ' + status ' + fmt(R.def2)),
-      srow('DEF Mágica', fmt(R.mdef + R.mdef2), '', 'Equipamentos ' + fmt(R.mdef) + ' + status ' + fmt(R.mdef2)),
-      srow('RES', fmt(R.res)), srow('MRES', fmt(R.mres)), srow('Precisão', fmt(R.hit)), srow('Esquiva', fmt(R.flee)), srow('Esquiva Perfeita', fmt(R.flee2 / 10, 1)),
-      srow('Crítico', fmt(R.critChance, 1)), srow('Vel. de Ataque', fmt(R.aspdEff), '', fmt(R.aps, 2) + ' ataques por segundo'),
-      srow('C.RATE', fmt(R.crate)), srow('H.PLUS', fmt(R.hplus)),
-      srow('Conjuração variável', fmt(R.castScale * Math.max(0, 1 + (B.castVar || 0) / 100) * 100, 0) + '%', '', 'Percentual do tempo de conjuração variável que sobra (DES, INT e bônus)'),
+      srow('ATQ', fmt(atkStatus + atkEq), '', 'Status ×2 (' + fmt(atkStatus) + ') + arma, refino e equipamentos (' + fmt(atkEq) + ')', cOff(atq)),
+      srow('ATQ Mágico', fmt(R.matk), '', '', cOff(function (r) { return r.matk; })), srow('P.ATQ', fmt(R.patk), '', '', cOff(function (r) { return r.patk; })), srow('S.ATQM', fmt(R.smatk), '', '', cOff(function (r) { return r.smatk; })),
+      srow('DEF', fmt(R.def + R.def2), '', 'Equipamentos ' + fmt(R.def) + ' + status ' + fmt(R.def2), cOff(function (r) { return r.def + r.def2; })),
+      srow('DEF Mágica', fmt(R.mdef + R.mdef2), '', 'Equipamentos ' + fmt(R.mdef) + ' + status ' + fmt(R.mdef2), cOff(function (r) { return r.mdef + r.mdef2; })),
+      srow('RES', fmt(R.res), '', '', cOff(function (r) { return r.res; })), srow('MRES', fmt(R.mres), '', '', cOff(function (r) { return r.mres; })),
+      srow('Precisão', fmt(R.hit), '', '', cOff(function (r) { return r.hit; })), srow('Esquiva', fmt(R.flee), '', '', cOff(function (r) { return r.flee; })),
+      srow('Esquiva Perfeita', fmt(R.flee2 / 10, 1), '', '', cOff(function (r) { return r.flee2 / 10; }, 1)),
+      srow('Crítico', fmt(R.critChance, 1), '', '', cOff(function (r) { return r.critChance; }, 1)), srow('Vel. de Ataque', fmt(R.aspdEff), '', fmt(R.aps, 2) + ' ataques por segundo', cOff(function (r) { return r.aspdEff; })),
+      srow('C.RATE', fmt(R.crate), '', '', cOff(function (r) { return r.crate; })), srow('H.PLUS', fmt(R.hplus), '', '', cOff(function (r) { return r.hplus; })),
+      srow('Conjuração variável', fmt(R.castScale * Math.max(0, 1 + (B.castVar || 0) / 100) * 100, 0) + '%', '', 'Percentual do tempo de conjuração variável que sobra (DES, INT e bônus)', cOff(function (r) { return r.castScale * Math.max(0, 1 + (r.B.castVar || 0) / 100) * 100; }, 0, '%')),
       srow('Peso', fmt(R.weight) + ' / ' + fmt(R.maxWeight), R.weight > R.maxWeight ? 'bad' : '')];
+    if (RC) main.unshift(h('div', { class: 'coffnote', title: COFF }, ['Árvore do Caos fora desta etapa: os valores ', h('span', { class: 'coff' }, ['(em vermelho)']), ' não estão sendo somados. Ela só vale em Fim do Jogo.']));
     // Ignora defesa
     var cap = function (x) { return x > 100 ? '100% (' + fmt(x - 100, 1) + '% excedente)' : fmt(x, 1) + '%'; };
     var iD = B['ignDef:all'] || 0, iM = B['ignMdef:all'] || 0;
@@ -598,20 +611,25 @@
     ].concat(Object.keys(B).filter(function (k) { return /^ign(M)?def:race:/i.test(k) && B[k]; }).sort().map(function (k) {
       var q = k.split(':'); return srow('Ignora ' + (q[0] === 'ignDef' ? 'DEF' : 'DEF Mágica') + ' da raça ' + q[2], cap((q[0] === 'ignDef' ? iD : iM) + B[k]));
     })).concat([
-      srow('Penetração de Redução', fmt(D.penetration ? D.penetration(R) : 0, 1) + '%', '', 'Árvore do Caos (até 25%) + Ascensão + joias; máximo 50%')]);
+      srow('Penetração de Redução', fmt(D.penetration ? D.penetration(R) : 0, 1) + '%', '', 'Árvore do Caos (até 25%) + Ascensão + joias; máximo 50%', cOff(function (r) { return D.penetration ? D.penetration(r) : 0; }, 1, '%'))]);
     // bônus agrupados por seção
     var S = { dmg: [], def: [], exp: [], atr: [], out: [] }, seen = {};
-    Object.keys(B).forEach(function (k) {
-      var v = B[k]; if (!v || k.charAt(0) === '_' || /^(ignDef|ignMdef|pen|res$|mres$|def$|mdef$|hit$|flee$|pflee$|crit$|hp$|sp$|patk$|smatk$|crate$|hplus$)/.test(k)) return;
+    var BK = Object.keys(B); if (RC) Object.keys(RC.B).forEach(function (k) { if (!(k in B)) BK.push(k); });
+    BK.forEach(function (k) {
+      var v = B[k] || 0, dv = RC ? (RC.B[k] || 0) - v : 0; if ((!v && !dv) || k.charAt(0) === '_' || /^(ignDef|ignMdef|pen|res$|mres$|def$|mdef$|hit$|flee$|pflee$|crit$|hp$|sp$|patk$|smatk$|crate$|hplus$)/.test(k)) return;
       var r = statRow(k, v);
-      if (!r) { S.out.push([lblKey(k), fmt(v, 1), 99, k]); return; }
+      if (!r) { S.out.push([lblKey(k), fmt(v, 1), 99, k, v, dv]); return; }
       var key = r[0] + '|' + r[1].toLowerCase();
-      if (seen[key] && r[2].slice(-1) === '%') { var o = seen[key]; o[4] += v; var nv = (k === 'castVar' || k === 'afterCast') ? -o[4] : o[4]; o[1] = (nv > 0 ? '+' : '') + fmt(nv, 1) + '%'; return; }
-      var row = [r[1], r[2], r[3], k, v]; seen[key] = row; S[r[0]].push(row);
+      if (seen[key] && r[2].slice(-1) === '%') { var o = seen[key]; o[4] += v; o[5] += dv; var nv = (k === 'castVar' || k === 'afterCast') ? -o[4] : o[4]; o[1] = (nv > 0 ? '+' : '') + fmt(nv, 1) + '%'; return; }
+      var row = [r[1], r[2], r[3], k, v, dv]; seen[key] = row; S[r[0]].push(row);
     });
     var flat = { hit: 'Precisão (bônus)', flee: 'Esquiva (bônus)', crit: 'Crítico (bônus)', hp: 'HP (bônus)', sp: 'SP (bônus)', def: 'DEF (bônus)', mdef: 'DEF Mágica (bônus)', pflee: 'Esquiva Perfeita (bônus)' };
-    Object.keys(flat).forEach(function (k, i) { if (B[k]) S.def.push([flat[k], (B[k] > 0 ? '+' : '') + fmt(B[k], 1), 60 + i, k]); });
-    function rows(list) { return list.sort(function (a, c) { return a[2] - c[2] || a[0].localeCompare(c[0]); }).map(function (r) { return srow(r[0], r[1], String(r[1]).charAt(0) === '-' ? 'neg' : 'pos'); }); }
+    Object.keys(flat).forEach(function (k, i) { var dv = RC ? (RC.B[k] || 0) - (B[k] || 0) : 0; if (B[k] || dv) S.def.push([flat[k], (B[k] > 0 ? '+' : '') + fmt(B[k] || 0, 1), 60 + i, k, B[k] || 0, dv]); });
+    function dvEl(r) {
+      var d = r[5]; if (!d || Math.abs(d) < 1e-9) return null; if (r[3] === 'castVar' || r[3] === 'afterCast') d = -d;
+      return h('span', { class: 'coff', title: COFF }, [' (' + (d > 0 ? '+' : '') + fmt(d, 1) + (String(r[1]).slice(-1) === '%' ? '%' : '') + ')']);
+    }
+    function rows(list) { return list.sort(function (a, c) { return a[2] - c[2] || a[0].localeCompare(c[0]); }).map(function (r) { return srow(r[0], r[1], r[4] ? (String(r[1]).charAt(0) === '-' ? 'neg' : 'pos') : 'mut', '', dvEl(r)); }); }
     function sub(id, t, list, empty) { return fold('st.' + id, t, list.length ? rows(list) : [h('div', { class: 'mut sm' }, [empty || 'Nenhum bônus.'])], { cls: 'sub' }); }
     var card = h('div', { class: 'card stcard' }, [fold('st.main', 'Estatísticas', main.concat([
       fold('st.ign', 'Ignora defesa', ign, { cls: 'sub' }),
@@ -646,7 +664,7 @@
         h('div', { class: 'hchips' }, [h('span', { class: 'chip' }, ['Nv ' + b.lv]), gd.role ? h('span', { class: 'chip' }, [gd.role]) : null,
           left ? h('span', { class: 'chip ' + (left < 0 ? 'bad' : 'warn') }, [left + ' pts livres']) : null]),
         h('div', { class: 'hbars' }, [bar('HP', R.hp, 'hp'), bar('SP', R.sp, 'sp')])])]));
-    function bar(l, v, k) { return h('div', { class: 'hb ' + k }, [h('span', null, [l]), h('b', null, [fmt(v)])]); }
+    function bar(l, v, k) { return h('div', { class: 'hb ' + k }, [h('span', null, [l]), h('b', null, [fmt(v), cOff(function (r) { return r[k]; })])]); }
     statPanel(el, wA);
     stageCmp(el);
     var off = R.notes;
@@ -1334,9 +1352,9 @@
   }
   // grade em pares (esquerda - direita); no Sombrio e no Visual cada slot fica na posição do equivalente comum
   var EQL = ['headT', 'headB', 'weapon', 'cloak', 'accR'], EQR = ['headM', 'body', 'shield', 'shoes', 'accL'];
-  var EQMODES = [['base', 'Comum'], ['shadow', 'Sombrio'], ['visual', 'Visual']];
+  var EQMODES = [['base', 'Comum'], ['shadow', 'Sombrio'], ['visual', 'Visual'], ['pet', 'Pets']];
   var EQMAP = { shadow: { weapon: 'sW', shield: 'sS', body: 'sB', shoes: 'sF', accL: 'sAL', accR: 'sAR' }, visual: { headT: 'vT', headM: 'vM', headB: 'vB', cloak: 'vC' } };
-  var eqMode = EQMAP[UI.eqMode] ? UI.eqMode : 'base';
+  var eqMode = EQMAP[UI.eqMode] || UI.eqMode === 'pet' ? UI.eqMode : 'base';
   function eqModeOf(sl) { return E.EXTRA_SLOT[sl] || 'base'; }
   function eqPos(sl, side) {
     if (eqMode === 'base') return eqSlot(sl, side);
@@ -1402,6 +1420,7 @@
     (e.lines || []).slice(0, Y.bonus.rarities[rar].max).forEach(function (L) {
       if (!L || !L.t || !L.v) return;
       var t = E.BT[L.t], id = optId(L), nm = t ? t.n.replace(/ %$/, '') + (L.p ? ' (' + (STN[L.p] || L.p) + ')' : '') : L.t;
+      if (!inPool(L.t, sl)) warn.push(nm + ': fora da pool deste item no jogo, o comando vai falhar com esta linha');
       if (!id) { warn.push(nm + ': não existe no comando, fica de fora'); return; }
       if (seen[id]) { warn.push(nm + ': linha repetida, o comando aceita uma vez por item (fica de fora)'); return; }
       seen[id] = 1;
@@ -1459,11 +1478,12 @@
     var cl = Y.classById[b.cls];
     var win = h('div', { class: 'rowin eqwin', style: '--lc:' + Y.lineColor(b.cls) }, [
       h('div', { class: 'rotitle' }, [h('span', null, ['Equipamentos']), h('small', null, ['ALT+Q']),
-        h('span', { class: 'seg2 eqmode' }, EQMODES.map(function (m) { return h('button', { class: eqMode === m[0] ? 'on' : '', title: m[0] === 'base' ? 'Equipamentos comuns' : m[0] === 'shadow' ? 'Equipamentos de Sombra' : 'Visuais (trajes)', on: { click: function () {
+        h('span', { class: 'seg2 eqmode' }, EQMODES.map(function (m) { return h('button', { class: eqMode === m[0] ? 'on' : '', title: m[0] === 'base' ? 'Equipamentos comuns' : m[0] === 'shadow' ? 'Equipamentos de Sombra' : m[0] === 'pet' ? 'Mascotes (bônus da Lealdade Alta)' : 'Visuais (trajes)', on: { click: function () {
           if (eqMode === m[0]) return; eqMode = m[0]; UI.eqMode = eqMode; uiSave();
-          if (eqModeOf(selSlot) !== eqMode) selSlot = eqMode === 'base' ? 'weapon' : eqMode === 'shadow' ? 'sW' : 'vT';
+          if (eqMode !== 'pet' && eqModeOf(selSlot) !== eqMode) selSlot = eqMode === 'base' ? 'weapon' : eqMode === 'shadow' ? 'sW' : 'vT';
           drawTab(); } } }, [m[1]]); })),
-        h('span', { class: 'grow' }), h('small', null, ['clique para editar · duplo clique para trocar'])])]);
+        h('span', { class: 'grow' }), h('small', null, [eqMode === 'pet' ? 'o pet equipado vale com Lealdade Alta' : 'clique para editar · duplo clique para trocar'])])]);
+    if (eqMode === 'pet') { win.appendChild(petPanel()); t.appendChild(win); return; }
     var grid = h('div', { class: 'eqgrid' });
     var colL = h('div', { class: 'eqcol' }), colR = h('div', { class: 'eqcol' });
     EQL.forEach(function (sl) { colL.appendChild(eqPos(sl, 'l')); });
@@ -1489,6 +1509,38 @@
     var ed = slotEditor(selSlot); ed.id = 'slotEd'; t.appendChild(ed);
     t.appendChild(extraEditor());
   }
+  // ----- Pets (mascotes): o equipado sempre conta com o bônus da Lealdade Alta -----
+  var petById = {}; (Y.pets || []).forEach(function (p) { petById[p.id] = p; });
+  var petQ = '';
+  function petKey(p) { return (p.n + ' ' + p.egg + ' ' + p.t.join(' ')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function petPanel() {
+    var cur = petById[b.pet], box = h('div', { class: 'petl' }), cnt = h('small', { class: 'mut' });
+    var q = h('input', { type: 'search', class: 'petq', placeholder: 'Buscar pet ou bônus (ex.: crítico, Vento, HP)…', value: petQ, on: { input: function () { petQ = q.value; draw(); } } });
+    function card(p, on) {
+      return h('div', { class: 'petc' + (on ? ' on' : '') }, [
+        h('div', { class: 'peth' }, [itemIcon(p.id), h('span', { class: 'petn' }, [h('b', null, [p.n]), h('small', null, [p.egg + (p.food ? ' · come ' + p.food : '')])]),
+          h('button', { class: on ? 'on' : '', title: on ? 'Tirar o pet' : 'Equipar este pet (bônus da Lealdade Alta)', on: { click: function () { b.pet = on ? 0 : p.id; refresh(true); } } }, [on ? 'Remover' : 'Equipar'])]),
+        h('div', { class: 'pett' }, [h('small', null, ['Lealdade Alta'])].concat(p.t.map(function (l) { return h('div', null, [l]); })))]);
+    }
+    function draw() {
+      var qq = petQ.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+      var res = (Y.pets || []).filter(function (p) { return !qq || qq.split(/\s+/).every(function (w) { return petKey(p).indexOf(w) >= 0; }); });
+      cnt.textContent = res.length + ' pet' + (res.length === 1 ? '' : 's'); box.innerHTML = '';
+      res.forEach(function (p) { box.appendChild(card(p, p.id === b.pet)); });
+      if (!res.length) box.appendChild(h('div', { class: 'tip' }, ['Nenhum pet encontrado.']));
+    }
+    draw();
+    return h('div', { class: 'petp' }, [
+      h('div', { class: 'petcur' }, cur ? [h('small', null, ['Pet equipado']), card(cur, true)] : [h('small', null, ['Nenhum pet equipado. Escolha um abaixo: o bônus da Lealdade Alta entra nos atributos e na simulação.'])]),
+      h('div', { class: 'row petbar' }, [q, cnt]), box]);
+  }
+  E.hooks.push(function (bb, B, notes, add) {
+    var p = bb.pet && petById[bb.pet]; if (!p) return;
+    (p.fx || []).forEach(function (f) {
+      if (f.s) Object.keys(f.s).forEach(function (k) { add(B, k, f.s[k]); });
+      else if (f.t) notes.push({ src: 'Pet ' + p.n, t: f.t, on: true });
+    });
+  });
   function itemsFor(sl) {
     var ty = E.SLOT_TYPE[sl], dr = sl === 'shield' ? E.dualRule(b) : null;
     return Y.items.filter(function (it) {
@@ -1681,7 +1733,11 @@
     if (rar.max === 0) e.lines = [];
   }
   function clampLines(e) { (e.lines || []).forEach(function (L) { if (!L.t) return; var r = E.lineRange(L.t, e.rar, e.tier); if (r) L.v = Math.max(r[0], Math.min(r[1], L.v || r[1])); }); }
-  function typesForSlot(sl) { return Y.bonus.types.filter(function (t) { return !t.slots || t.slots.indexOf(sl) >= 0; }); }
+  // pool do item no jogo: alguns bônus só saem em certas peças (ex.: Pós-conjuração só no elmo do meio, armadura e acessório)
+  function slotGrp(sl) { return sl === 'accL' || sl === 'accR' ? 'acc' : sl; }
+  function inPool(tid, sl) { var t = E.BT[tid]; return !t || !t.slots || t.slots.indexOf(slotGrp(sl)) >= 0; }
+  var OFFPOOL = 'Esta opção não faz parte da pool deste item no jogo: o item nunca sorteia essa linha. O planner calcula o bônus, mas o "Copiar comando" vai falhar dentro do jogo com esta linha.';
+  function typesForSlot(sl) { return Y.bonus.types; }
   function paramOpts(t) {
     if (t.param === 'nb') return [['Normal', 'Normal'], ['Chefe', 'Chefe']];
     if (t.param === 'race') return Y.bonus.races.map(function (x) { return [x, x]; });
@@ -1695,10 +1751,15 @@
     ts.appendChild(h('option', { value: '' }, ['— linha vazia —']));
     ['p', 'm', 'n'].forEach(function (f) {
       var og = h('optgroup', { label: Y.bonus.families[f] });
-      typesForSlot(sl).filter(function (x) { return x.f === f && E.lineRange(x.id, e.rar, e.tier); }).forEach(function (x) { og.appendChild(h('option', { value: x.id, selected: x.id === L.t }, [x.n])); });
+      typesForSlot(sl).filter(function (x) { return x.f === f && E.lineRange(x.id, e.rar, e.tier); }).forEach(function (x) {
+        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? '' : OFFPOOL }, [x.n + (ok ? '' : ' ⚠ fora da pool')]));
+      });
       ts.appendChild(og);
     });
-    var row = h('div', { class: 'line' }, [ts]);
+    var off = t && !inPool(L.t, sl);
+    if (off) { ts.classList.add('offpool'); ts.title = OFFPOOL; }
+    var row = h('div', { class: 'line' + (off ? ' offline' : '') }, [ts]);
+    if (off) row.title = OFFPOOL;
     var po = t ? paramOpts(t) : null;
     if (po) { var ps = h('select', { on: { change: function (ev) { L.p = ev.target.value; refresh(false); } } }); po.forEach(function (o) { ps.appendChild(h('option', { value: o[0], selected: o[0] === L.p }, [o[1]])); }); row.appendChild(ps); } else row.appendChild(h('span'));
     if (t) {
@@ -2046,11 +2107,13 @@
     // execução
     var c3 = h('div', { class: 'card' }, [h('h3', null, ['Resultado'])]);
     var run = h('button', { class: 'pri', disabled: !mon, on: { click: function () { runSim(c3); } } }, ['Simular']);
-    c3.appendChild(h('div', { class: 'row' }, [run, h('label', { class: 'inl' }, ['Repetições ', h('input', { class: 'num', type: 'number', value: S.runs, on: { change: function (e) { S.runs = Math.max(1, Math.min(1000, +e.target.value || 100)); save(); } } })])]));
+    var stSel = h('select', { title: 'Qual etapa da build entra na simulação', on: { change: function (e) { simStg = e.target.value; simRes = null; drawTab(); } } },
+      [h('option', { value: 'cur', selected: simStg === 'cur' }, ['Etapa atual (' + STG[b.stage] + ')'])].concat([0, 1, 2].map(function (i) { var ok = i === b.stage || !!b.stages[i]; return h('option', { value: i, disabled: !ok, selected: String(i) === simStg }, [STG[i] + (ok ? '' : ' (vazia)')]); })));
+    c3.appendChild(h('div', { class: 'row' }, [run, h('label', { class: 'inl', title: 'Simula com o nível, atributos, equipamentos e habilidades dessa etapa. A Árvore do Caos só conta em Fim do Jogo.' }, ['Build ', stSel]), h('label', { class: 'inl' }, ['Repetições ', h('input', { class: 'num', type: 'number', value: S.runs, on: { change: function (e) { S.runs = Math.max(1, Math.min(1000, +e.target.value || 100)); save(); } } })])]));
     var cmpB = h('button', { disabled: !mon, title: 'Roda a mesma simulação (alvo, cenário e rotação) com cada etapa preenchida', on: { click: function () { simCompare(c3); } } }, ['Comparar etapas']);
     c3.firstChild.nextSibling.appendChild(cmpB);
     t.appendChild(c3);
-    if (simRes) renderSim(c3, simRes);
+    if (simRes) { if (simRes.stg != null) c3.appendChild(h('div', { class: 'tip' }, ['Build simulada: ' + STG[simRes.stg] + (simRes.stg === 2 ? ' (com a Árvore do Caos)' : ' (sem a Árvore do Caos)')])); renderSim(c3, simRes); }
     if (simCmp) renderSimCmp(c3, simCmp);
   }
   var simCmp = null;
@@ -2075,12 +2138,15 @@
     c.appendChild(tb);
     if (s.res.length < 2) c.appendChild(h('div', { class: 'tip' }, ['Só uma etapa preenchida. Abra Início ou Meio do Jogo (ou use “Copiar para…”) para ter o que comparar.']));
   }
+  var simStg = 'cur';
+  function simStgIdx() { var i = simStg === 'cur' ? b.stage : +simStg; return stageBuild(i) ? i : b.stage; }
   function runSim(host) {
     var S = b.sim, mon = Y.monById[S.mon]; if (!mon) return;
+    var si = simStgIdx(), bb = stageBuild(si), rr = stageR(si);
     var cfg = { mon: mon, n: S.n, rot: rotAvail(), farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
-    var one = D.simulate(R, b, cfg, true);
-    var mc = D.monteCarlo(R, b, cfg, S.runs);
-    simRes = { one: one, mc: mc, cfg: cfg };
+    var one = D.simulate(rr, bb, cfg, true);
+    var mc = D.monteCarlo(rr, bb, cfg, S.runs);
+    simRes = { one: one, mc: mc, cfg: cfg, stg: si };
     drawTab();
   }
   function renderSim(c, s) {
@@ -2387,7 +2453,7 @@
     });
   }
   E.hooks.push(function (bb, B, notes, add) {
-    if (!bb.caos) return;
+    if (!bb.caos || !caosOn(bb)) return;
     var z = D.zoneOf(bb), pts = 0;
     Object.keys(bb.caos.n).forEach(function (id) { var n = CN[id]; if (!n) return; if (cCounts(n)) pts++; cApply(n.e, false, z, B, add); });
     ascTiersFor(bb).forEach(function (t) { cApply(t.e, true, z, B, add); (t.m || []).forEach(function (m) { notes.push({ src: 'Ascensão ' + ROMAN[t.slot], t: mecText(m), on: true }); }); });
@@ -2410,7 +2476,7 @@
   }
   function cjAdd(bb, s, z, B, add) { Object.keys(s).forEach(function (k) { if (CJ_ONLY[k] && !z.caos) return; add(B, k, s[k]); }); }
   E.hooks.push(function (bb, B, notes, add) {
-    if (!bb.caos) return;
+    if (!bb.caos || !caosOn(bb)) return;
     var z = D.zoneOf(bb), sl = cjSlots(bb), pool = cjPool();
     (bb.caos.jw || []).slice(0, sl.j).forEach(function (j) {
       var J = j && CJW[j.id]; if (!J) return;
@@ -2491,6 +2557,8 @@
       h('button', { class: 'sm ghost', on: { click: function () { if (confirm('Zerar a Árvore do Caos?')) { b.caos.n = {}; refresh(true); } } } }, ['Zerar árvore'])])]);
     c.appendChild(h('div', { class: 'kpis' }, [kpi('Pontos', pts + ' / 100', pts >= 100 ? 'warn' : ''), kpi('Caos dos pontos', fmt(caosCost(pts))), kpi('Caos da Ascensão', fmt(asc * 10000000)),
       kpi('Zeny dos nós', fmt(zeny)), kpi('Nós comuns', cCommon() + (cHas(7) ? ' · Marca ✓' : ' / 30 p/ Marca')), kpi('Corte fora do Caos', fmt(Math.max(0, Math.min(30, pts * 0.3) - D.penetration(R)), 1) + '%')]));
+    if (!caosOn(b)) c.appendChild(h('div', { class: 'coffnote' }, ['Etapa atual: ' + STG[b.stage] + '. A Árvore do Caos só é somada aos status e à simulação na etapa Fim do Jogo; aqui você pode montá-la, mas os bônus aparecem ', h('span', { class: 'coff' }, ['(em vermelho)']), ' no painel da direita, sem contar. ',
+      h('button', { class: 'sm ghost', on: { click: function () { setStage(2); } } }, ['Ir para Fim do Jogo'])]));
     var side = h('div', { class: 'row' }, [h('b', null, ['Ascensão: ']), F ? h('span', null, [F.n]) : h('span', { class: 'mut' }, ['sem Ascensão para esta classe']),
       F ? h('span', { class: 'seg2' }, ['yang', 'ying'].map(function (sd) { return h('button', { class: b.caos.side === sd ? 'on' : '', on: { click: function () { b.caos.side = sd; refresh(true); } } }, [sd === 'yang' ? '☀ Yang' : '☾ Ying']); })) : null,
       h('span', { class: 'grow' }),

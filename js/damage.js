@@ -53,8 +53,8 @@
   D.physPer = function (R, b, mon, opt) {
     opt = opt || {};
     var B = R.B, G = R.G.base;
-    var sizeIdx = { 'Pequeno': 0, 'Médio': 1, 'Grande': 2 }[mon.size] || 1;
-    var fix = (E.SIZEFIX[R.wtype] || [100, 100, 100])[sizeIdx] / 100;
+    var sizeIdx = { 'Pequeno': 0, 'Médio': 1, 'Grande': 2 }[mon.size]; if (sizeIdx == null) sizeIdx = 1;
+    var fix = B.noSizePen ? 1 : (E.SIZEFIX[R.wtype] || [100, 100, 100])[sizeIdx] / 100;
     var wl = G.wlv || 1;
     var wa = R.wAtkBase;
     var varAmt = wa * 0.05 * wl;
@@ -146,7 +146,7 @@
       // duas armas: o ataque básico acerta com as duas mãos (direita × % da direita + esquerda × % da esquerda)
       if (R.dual && s && s.id === 'basic') {
         var Lw = R.dual.left, sizeI = { 'Pequeno': 0, 'Médio': 1, 'Grande': 2 }[mon.size]; if (sizeI == null) sizeI = 1;
-        var lfix = (E.SIZEFIX[Lw.wtype] || [100, 100, 100])[sizeI] / 100, lvar = Lw.wAtk * 0.05 * Lw.wlv;
+        var lfix = B.noSizePen ? 1 : (E.SIZEFIX[Lw.wtype] || [100, 100, 100])[sizeI] / 100, lvar = Lw.wAtk * 0.05 * Lw.wlv;
         var calcL = function (wpn, crit) {
           var base = stAtk + wpn * lfix + (wpn > 0 ? Lw.refAtk * lfix : 0) + R.equipAtk + (Lw.refOver ? Lw.refOver / 2 * lfix : 0);
           base *= (1 + R.atkPct / 100);

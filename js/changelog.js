@@ -4,6 +4,31 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.2.16', d: '2026-11-28', t: 'Pets, aviso de opção fora da pool e Árvore do Caos só no Fim do Jogo',
+    g: [
+      ['Etapas', [
+        'Os bônus da Árvore do Caos (nós, Ascensão e Joias do Caos) só valem na etapa Fim do Jogo. Em Início e Meio do Jogo eles não entram nos status da janela da direita nem na simulação.',
+        'Nessas etapas, o quanto a árvore somaria aparece entre parênteses, em vermelho, ao lado de cada valor; passe o mouse para ver a explicação.',
+        'A aba Árvore do Caos avisa quando a etapa atual não é Fim do Jogo, com um botão para ir até ela.'
+      ]],
+      ['Simulação', [
+        'Novo seletor Build, ao lado de Simular: escolha qual etapa (Início, Meio do Jogo ou Fim do Jogo) entra na simulação sem trocar a etapa que você está editando. O resultado mostra qual build foi simulada.'
+      ]],
+      ['Pets', [
+        'Nova aba Pets em Equipamentos, com os 61 mascotes do jogo, busca por nome ou bônus e o bônus de cada um.',
+        'O pet equipado sempre conta com o bônus da Lealdade Alta, nos status e na simulação. Cada etapa guarda o seu pet.',
+        'Abelha-Rainha: "anula a penalidade de tamanho da arma" entra no cálculo de dano.'
+      ]],
+      ['Bônus aleatórios', [
+        'O editor de linhas agora lista também as opções que o item não sorteia no jogo (ex.: Pós-conjuração fora do elmo do meio, armadura e acessório). Elas aparecem em laranja, marcadas como fora da pool, com uma dica avisando que o Copiar comando vai falhar no jogo com essa linha. O aviso também aparece no comando.',
+        'Correção: a Pós-conjuração não aparecia nos acessórios.'
+      ]],
+      ['Correções', [
+        'Monstros Pequenos usavam o ajuste de tamanho da arma de Médio no cálculo de dano.'
+      ]]
+    ]
+  },
+  {
     v: '0.2.15-hf1', d: '2026-11-28', t: 'Comando dos equipamentos sombrios',
     g: [
       ['Equipamentos', [
