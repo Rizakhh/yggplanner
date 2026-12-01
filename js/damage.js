@@ -40,7 +40,10 @@
     var vc = c * R.castScale * Math.max(0, 1 + (B.castVar || 0) / 100);
     if (B.uninterrupt) vc = vc; // ininterrompível não altera o tempo
     // YggIdle: conjuração fixa de no máximo 0,5 s
-    var fc = Math.min(0.5, Math.max(0, (s.fc || 0) * Math.max(0, 1 + ((B.castFix || 0) + (B.castFixPct || 0)) / 100) + (B.castFixSec || 0)));
+    // bônus por habilidade ("Conjuração fixa de [X] -0,5 s / -50%", "Conjuração fixa e variável de [X] -N%")
+    vc = vc * Math.max(0, 1 + skillBonus(R, s, 'castVarSk:') / 100);
+    var fcPct = (B.castFix || 0) + (B.castFixPct || 0) + skillBonus(R, s, 'castFixSkPct:');
+    var fc = Math.min(0.5, Math.max(0, (s.fc || 0) * Math.max(0, 1 + fcPct / 100) + (B.castFixSec || 0) + skillBonus(R, s, 'castFixSk:')));
     var acd = (s.d || 0) * Math.max(0, 1 + (B.afterCast || 0) / 100);
     var am = R.amotion / 1000;
     var cast = vc + fc;
@@ -76,20 +79,26 @@
   };
 
   // bônus de equipamento "Dano de [habilidade] +X%" (chave skill:<nome>): pelo nome do simulador, da árvore ou do cliente
-  function skillBonus(R, s) {
+  function skillBonus(R, s, pre) {
     if (!s || !s.n || !R || !R.B) return 0;
+    pre = pre || 'skill:';
     var low = function (x) { return String(x || '').toLowerCase().trim(); };
     var nm = {}; nm[low(s.n.replace(/\s*\(.*\)\s*$/, ''))] = 1;
     if (s.ae) { if (Y.sk2 && Y.sk2[s.ae]) nm[low(Y.sk2[s.ae].n)] = 1; if (Y.skn && Y.skn[s.ae]) nm[low(Y.skn[s.ae])] = 1; }
-    var v = 0; Object.keys(R.B).forEach(function (k) { if (k.indexOf('skill:') === 0 && nm[low(k.slice(6))]) v += R.B[k] || 0; });
+    var v = 0; Object.keys(R.B).forEach(function (k) { if (k.indexOf(pre) === 0 && nm[low(k.slice(pre.length))]) v += R.B[k] || 0; });
     return v;
   }
   D.skillBonus = skillBonus;
   // % final da habilidade: base + INT, × nível de base / 100 e × bônus "Dano de [habilidade]"
-  function ratioFull(R, s, lv) {
+  function ratioFull(R, s, lv, o) {
     var r = skillRatio(s, lv);
     if (!R) return r;
+    // Garra de Tigre: % = (floor(HPmax x (10+2Nv)/100) + floor(SPmax x (5+Nv)/100)) / 4; após Ruína (combo) / 2 x 4/3. Fonte: iRO Wiki / rAthena.
+    if (s.fa) { var sc = 10, bb = 5; r = ((2 * Math.floor((R.agi || 0) / 2) + 2 * Math.floor((R.dex || 0) / 10) + 20 * bb + 6 * sc) * lv + 6 * sc) * (sc / 20 + lv + (R.lv || 100) / 50); }
+    if (s.bk) r = 10 * (50 + (R.dex || 0) / 4) * lv * 0.4; // Estilhaço Explosivo: Perícia com Shuriken (10) x (50 + DES/4) x Nv x 0,4; o bônus por Nível de Classe não é modelado
+    if (s.tc) { var hs = Math.floor((R.hp || 0) * (10 + 2 * lv) / 100) + Math.floor((R.sp || 0) * (5 + lv) / 100); r = o && o.tcCombo ? hs / 2 * 4 / 3 : hs / 4; }
     if (s.si) r += s.si * (R.int || 0);
+    if (s.ad) r += Object.keys(s.ad).reduce(function (a, k) { return a + s.ad[k] * (R[k] || 0); }, 0); // soma fixa em %: atributo x fator
     if (s.strl) r += s.strl * lv * (R.str || 0);
     if (s.sp2 && /Spear/.test(R.wtype || '')) r *= 2;
     if (s.sf) r *= 1 + Object.keys(s.sf).reduce(function (a, k) { return a + s.sf[k] * (R[k] || 0); }, 0);
@@ -109,7 +118,7 @@
     var eleMult = (tbl[atkEle] != null ? tbl[atkEle] : 100) / 100;
     var hits = s ? hitsOf(s, lv, R, mon) : 1;
     var isMagic = s && s.k === 'm';
-    var ratio = s ? ratioFull(R, s, lv) : 100;
+    var ratio = s ? ratioFull(R, s, lv, o) : 100;
     // hl ou ph: a % é por golpe; senão é o total dividido entre os golpes
     var perHitRatio = s && (s.hl || s.ph) ? ratio : ratio / hits;
     var res = { hits: hits, isMagic: isMagic, atkEle: atkEle, eleMult: eleMult, ratio: ratio };
@@ -139,6 +148,8 @@
         if (s && s.hl === undefined && s.di) { /* ignora defesa */ } else d = d * (4000 + def) / (4000 + def * 10) - (o.softDef || 0);
         d *= (1 + R.patk / 100);
         if (crit) d *= D.critMult(R, b, o, s);
+        // Garra de Tigre: dano fixo irredutível (Nv x 240, ou x 500 em combo) + nível do alvo x 40
+        if (s && s.tc) d += lv * (o.tcCombo ? 500 : 240) + (mon.lv || 0) * 40;
         return Math.max(1, Math.floor(d));
       }
       res.min = calc(P.wmin, false); res.max = calc(P.wmax, false); res.avg = calc((P.wmin + P.wmax) / 2, false);

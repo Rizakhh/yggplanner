@@ -254,7 +254,7 @@
 
   // ---------- link curto ----------
   // só vai no link o que difere do padrão; depois deflate + base64url. Prefixo "z" distingue do formato antigo (base64 do JSON).
-  var EQD = { ref: 0, rar: 0, tier: 1, lines: [], cards: [], gem: [0, 0], jlines: [], ench: [] };
+  var EQD = { ref: 0, rar: 0, tier: 1, lines: [], cards: [], gem: [0, 0], jlines: [], ench: [], grade: 0 };
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
   function nada(v) { return v === 0 || v === false || v === null || v === '' || v === undefined || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length); }
   function baseFor(o) {
@@ -302,7 +302,7 @@
   function unpackB(p) { return merge(baseFor(p), p); }
   // formato "y": como o "z", mas com nomes de campo curtos e as linhas de bônus como listas [t,p,v,d]
   var KT = { v: 'V', name: 'n', cls: 'c', lv: 'l', stats: 's', traits: 't', bonusPts: 'bp', bonusTraitPts: 'bt', eq: 'e', buffs: 'b', skills: 'k', extra: 'x', opt: 'o', sim: 'm', tree: 'r', guides: 'g', sex: 'S', caos: 'C', cons: 'N', xsk: 'X', stage: 'G', stages: 'H', pet: 'P' };
-  var KQ = { id: 'i', ref: 'r', rar: 'a', tier: 't', lines: 'l', cards: 'c', gem: 'g', jlines: 'j', ench: 'e' };
+  var KQ = { id: 'i', ref: 'r', rar: 'a', tier: 't', lines: 'l', cards: 'c', gem: 'g', jlines: 'j', ench: 'e', grade: 'd' };
   function inv(m) { var r = {}; Object.keys(m).forEach(function (k) { r[m[k]] = k; }); return r; }
   var KT2 = inv(KT), KQ2 = inv(KQ);
   function ren(o, m) { if (!isObj(o)) return o; var r = {}; Object.keys(o).forEach(function (k) { r[m[k] || k] = o[k]; }); return r; }
@@ -584,6 +584,17 @@
     return d;
   }
   function srow(k, v, cls, tip, ex) { var r = h('div', { class: 'srow' }, [h('span', null, [k]), h('b', { class: cls || '' }, [v, ex || null])]); if (tip) r.title = tip; return r; }
+  // tetos: valor acima do máximo aparece entre ( ), com explicação no hover
+  function capX(ex, max, unit, dec) {
+    if (!(ex > 1e-9)) return null; unit = unit || ''; dec = dec == null ? 1 : dec;
+    var mx = fmt(max, dec) + unit, sx = '+' + fmt(ex, dec) + unit;
+    return h('span', { class: 'capx', title: 'O valor máximo é ' + mx + '. Os ' + sx + ' dentro de ( ) estão sobrando na build.' }, [' (' + sx + ')']);
+  }
+  function both(a, c) { return a && c ? h('span', null, [a, c]) : (a || c); }
+  // teto por chave de bônus: max = valor máximo exibido; neg = a linha mostra o valor com sinal invertido (reduções)
+  var CAPK = { afterCast: { max: 100, neg: true }, castVar: { max: 100, neg: true }, castFix: { max: 100, neg: true }, castFixPct: { max: 100, neg: true },
+    spCost: { max: 100, neg: true }, aspdPct: { max: 100 }, critPct: { max: 100 }, perfHit: { max: 100 } };
+  function capOf(k) { if (CAPK[k]) return CAPK[k]; if (/^resEle:/.test(k)) return { max: 90, ele: true }; if (/^res(Race|Size):/.test(k)) return { max: 100 }; return null; }
   function statPanel(el, wA) {
     var B = R.B, z = D.zoneOf ? D.zoneOf(b) : {};
     var atkStatus = R.batk * 2, atkEq = wA + R.refAtk + R.equipAtk;
@@ -596,22 +607,25 @@
       srow('RES', fmt(R.res), '', '', cOff(function (r) { return r.res; })), srow('MRES', fmt(R.mres), '', '', cOff(function (r) { return r.mres; })),
       srow('Precisão', fmt(R.hit), '', '', cOff(function (r) { return r.hit; })), srow('Esquiva', fmt(R.flee), '', '', cOff(function (r) { return r.flee; })),
       srow('Esquiva Perfeita', fmt(R.flee2 / 10, 1), '', '', cOff(function (r) { return r.flee2 / 10; }, 1)),
-      srow('Crítico', fmt(R.critChance, 1), '', '', cOff(function (r) { return r.critChance; }, 1)), srow('Vel. de Ataque', fmt(R.aspdEff), '', fmt(R.aps, 2) + ' ataques por segundo', cOff(function (r) { return r.aspdEff; })),
+      srow('Crítico', fmt(Math.min(100, R.critChance), 1), '', '', both(capX(R.critChance - 100, 100, '', 1), cOff(function (r) { return r.critChance; }, 1))), srow('Vel. de Ataque', fmt(R.aspdEff), '', fmt(R.aps, 2) + ' ataques por segundo', both(capX((R.aspdRaw || 0) - R.aspdCap, R.aspdCap, '', 0), cOff(function (r) { return r.aspdEff; }))),
       srow('C.RATE', fmt(R.crate), '', '', cOff(function (r) { return r.crate; })), srow('H.PLUS', fmt(R.hplus), '', '', cOff(function (r) { return r.hplus; })),
       srow('Conjuração variável', fmt(R.castScale * Math.max(0, 1 + (B.castVar || 0) / 100) * 100, 0) + '%', '', 'Percentual do tempo de conjuração variável que sobra (DES, INT e bônus)', cOff(function (r) { return r.castScale * Math.max(0, 1 + (r.B.castVar || 0) / 100) * 100; }, 0, '%')),
       srow('Peso', fmt(R.weight) + ' / ' + fmt(R.maxWeight), R.weight > R.maxWeight ? 'bad' : '')];
     if (RC) main.unshift(h('div', { class: 'coffnote', title: COFF }, ['Árvore do Caos fora desta etapa: os valores ', h('span', { class: 'coff' }, ['(em vermelho)']), ' não estão sendo somados. Ela só vale em Fim do Jogo.']));
     // Ignora defesa
-    var cap = function (x) { return x > 100 ? '100% (' + fmt(x - 100, 1) + '% excedente)' : fmt(x, 1) + '%'; };
+    var cap = function (x) { return [fmt(Math.min(100, x), 1) + '%', capX(x - 100, 100, '%')]; };
     var iD = B['ignDef:all'] || 0, iM = B['ignMdef:all'] || 0;
-    var ign = [srow('Ignora DEF', cap(iD)), srow('Ignora MDEF', cap(iM)),
-      srow('Ignora DEF de Normais', cap(iD + (B['ignDef:Normal'] || 0))), srow('Ignora DEF de Chefes', cap(iD + (B['ignDef:Boss'] || 0))),
-      srow('Ignora DEF Mágica de Normais', cap(iM + (B['ignMdef:Normal'] || 0))), srow('Ignora DEF Mágica de Chefes', cap(iM + (B['ignMdef:Boss'] || 0))),
+    var crow = function (k, x) { var c = cap(x); return srow(k, c[0], '', '', c[1]); };
+    var ign = [crow('Ignora DEF', iD), crow('Ignora MDEF', iM),
+      crow('Ignora DEF de Normais', iD + (B['ignDef:Normal'] || 0)), crow('Ignora DEF de Chefes', iD + (B['ignDef:Boss'] || 0)),
+      crow('Ignora DEF Mágica de Normais', iM + (B['ignMdef:Normal'] || 0)), crow('Ignora DEF Mágica de Chefes', iM + (B['ignMdef:Boss'] || 0)),
       // por raça (itens como Matadora de Dragão, Rugido Sangrento)
     ].concat(Object.keys(B).filter(function (k) { return /^ign(M)?def:race:/i.test(k) && B[k]; }).sort().map(function (k) {
-      var q = k.split(':'); return srow('Ignora ' + (q[0] === 'ignDef' ? 'DEF' : 'DEF Mágica') + ' da raça ' + q[2], cap((q[0] === 'ignDef' ? iD : iM) + B[k]));
+      var q = k.split(':'); return crow('Ignora ' + (q[0] === 'ignDef' ? 'DEF' : 'DEF Mágica') + ' da raça ' + q[2], (q[0] === 'ignDef' ? iD : iM) + B[k]);
     })).concat([
-      srow('Penetração de Redução', fmt(D.penetration ? D.penetration(R) : 0, 1) + '%', '', 'Árvore do Caos (até 25%) + Ascensão + joias; máximo 50%', cOff(function (r) { return D.penetration ? D.penetration(r) : 0; }, 1, '%'))]);
+      srow('Penetração de Redução', fmt(D.penetration ? D.penetration(R) : 0, 1) + '%', '', 'Árvore do Caos (até 25%) + Ascensão + joias (até 20%); máximo 50%',
+        both(capX((B.penTree || 0) + (B.penAsc || 0) + (B.penJewel || 0) + (B.pen || 0) - Math.min(50, Math.min(25, B.penTree || 0) + (B.penAsc || 0) + Math.min(20, B.penJewel || 0) + (B.pen || 0)), 50, '%'),
+          cOff(function (r) { return D.penetration ? D.penetration(r) : 0; }, 1, '%')))]);
     // bônus agrupados por seção
     var S = { dmg: [], def: [], exp: [], atr: [], out: [] }, seen = {};
     var BK = Object.keys(B); if (RC) Object.keys(RC.B).forEach(function (k) { if (!(k in B)) BK.push(k); });
@@ -629,7 +643,14 @@
       var d = r[5]; if (!d || Math.abs(d) < 1e-9) return null; if (r[3] === 'castVar' || r[3] === 'afterCast') d = -d;
       return h('span', { class: 'coff', title: COFF }, [' (' + (d > 0 ? '+' : '') + fmt(d, 1) + (String(r[1]).slice(-1) === '%' ? '%' : '') + ')']);
     }
-    function rows(list) { return list.sort(function (a, c) { return a[2] - c[2] || a[0].localeCompare(c[0]); }).map(function (r) { return srow(r[0], r[1], r[4] ? (String(r[1]).charAt(0) === '-' ? 'neg' : 'pos') : 'mut', '', dvEl(r)); }); }
+    function capRow(r) { // aplica o teto: [texto exibido, span do excedente, dica]
+      var cp = capOf(r[3]); if (!cp || String(r[1]).slice(-1) !== '%') return [r[1], null, ''];
+      var v = cp.neg ? -r[4] : r[4], tip = '';
+      if (cp.ele && r[3] !== 'resEle:all' && B['resEle:all']) { v += B['resEle:all']; tip = 'Inclui +' + fmt(B['resEle:all'], 1) + '% de resistência a todos os elementos'; }
+      if (v <= cp.max) return [tip ? (v > 0 ? '+' : '') + fmt(v, 1) + '%' : r[1], null, tip];
+      return ['+' + fmt(cp.max, 1) + '%', capX(v - cp.max, cp.max, '%'), tip];
+    }
+    function rows(list) { return list.sort(function (a, c) { return a[2] - c[2] || a[0].localeCompare(c[0]); }).map(function (r) { var c = capRow(r); return srow(r[0], c[0], r[4] ? (String(c[0]).charAt(0) === '-' ? 'neg' : 'pos') : 'mut', c[2], both(c[1], dvEl(r))); }); }
     function sub(id, t, list, empty) { return fold('st.' + id, t, list.length ? rows(list) : [h('div', { class: 'mut sm' }, [empty || 'Nenhum bônus.'])], { cls: 'sub' }); }
     var card = h('div', { class: 'card stcard' }, [fold('st.main', 'Estatísticas', main.concat([
       fold('st.ign', 'Ignora defesa', ign, { cls: 'sub' }),
@@ -1309,7 +1330,7 @@
   }
   // bloco "Efeitos atuais" do item equipado no slot sl
   function itemFxTip(it, e, sl) {
-    var ctx = { b: b, ref: e.ref || 0, names: (R.G && R.G.names) || {} }, blocks = [], used = {};
+    var ctx = { b: b, ref: e.ref || 0, names: (R.G && R.G.names) || {}, refs: (R.G && R.G.refs) || {}, grade: e.grade || 0, self: E.norm ? E.norm(it.n) : '' }, blocks = [], used = {};
     blocks.push(fxBlock(it.n, fxList(it.fx, ctx), 'base', used));
     var cs = E.cardSlot(sl, e);
     var cards = (e.cards || []).filter(function (cid) { return cid && E.cardFits(cs, cid); }),
@@ -1617,8 +1638,14 @@
     if (c.set) out.push('Conjunto com ' + c.set.map(function (g) { return g.join(' ou '); }).join(' + '));
     if (c.sum) out.push((c.sum === 'conjunto' ? 'Refinos do conjunto somando' : 'Refinos ' + (/^(da|do|de|das|dos) /.test(c.sum) ? '' : 'de ') + c.sum.replace(/\s*somando$/, '') + ' somando') + ' +' + c.r + ' ou mais');
     else if (c.rx) out.push(/somando$/.test(c.rx) ? 'Refinos de ' + c.rx + ' +' + c.r + ' ou mais' : 'Refino ' + (/^(da|do|de) /.test(c.rx) ? '' : 'de ') + c.rx + ' +' + c.r + ' ou mais');
-    else if (c.every) out.push((c.every === 1 ? 'A cada refino' : 'A cada ' + c.every + ' refinos') + (c.cap ? ' (até o +' + c.cap + ')' : ''));
+    else if (c.every && !c.everySet) out.push((c.every === 1 ? 'A cada refino' : 'A cada ' + c.every + ' refinos') + (c.cap ? ' (até o +' + c.cap + ')' : ''));
     else if (c.r != null) out.push('Refino +' + c.r + ' ou mais');
+    if (c.sset != null) out.push('Refinos do conjunto somando +' + c.sset + ' ou mais');
+    if (c.everySet) out.push('A cada refino de cada peça do conjunto' + (c.cap ? ' (soma até ' + c.cap + ')' : '') + (c.pcap ? ' (até o +' + c.pcap + ' por peça)' : ''));
+    if (c.everySum) out.push('A cada ' + c.everySum + ' na soma dos refinos do conjunto');
+    if (c.grade) out.push('Grau ' + 'DCBA'[c.grade - 1] + ' ou mais');
+    if (c.gradeW) out.push('Arma com Grau ' + 'DCBA'[c.gradeW - 1] + ' ou mais');
+    if (c.unk) out.push('Condição não reconhecida (não conta)');
     if (c.perStat) out.push((c.n === 1 ? 'A cada ponto' : 'A cada ' + c.n) + ' de ' + (STATN[c.perStat] || c.perStat.toUpperCase()) + ' base');
     if (c.perBase) out.push('A cada ' + c.perBase + ' níveis de base');
     if (c.perSkill) out.push((c.n === 1 ? 'A cada nível de ' : 'A cada ' + c.n + ' níveis de ') + '[' + c.perSkill + ']');
@@ -1674,6 +1701,12 @@
       var sr = h('select', { on: { change: function (ev) { e.ref = +ev.target.value; refresh(true); } } });
       for (var r = 0; r <= 20; r++) sr.appendChild(h('option', { value: r, selected: r === e.ref }, ['+' + r]));
       rowOpt.appendChild(h('label', { class: 'inl' }, ['Refino ', sr]));
+    }
+    // grau (D a A): só nos itens com efeito por grau, ou na arma quando algum item pede "Arma com Grau X"
+    if (it.grade || (sl === 'weapon' && E.SLOTS.some(function (s2) { var o2 = b.eq[s2], i2 = o2 && Y.itemById[o2.id]; return i2 && i2.gradeW; }))) {
+      var gs = h('select', { on: { change: function (ev) { e.grade = +ev.target.value; refresh(true); } } });
+      ['Sem grau', 'Grau D', 'Grau C', 'Grau B', 'Grau A'].forEach(function (n, gi) { gs.appendChild(h('option', { value: gi, selected: gi === (e.grade || 0) }, [n])); });
+      rowOpt.appendChild(h('label', { class: 'inl', title: 'Grau do equipamento: libera os efeitos "Grau X ou mais"' }, ['Grau ', gs]));
     }
     var rs = h('select', { on: { change: function (ev) { e.rar = +ev.target.value; trimLines(e); refresh(true); } } });
     Y.bonus.rarities.forEach(function (r2) { rs.appendChild(h('option', { value: r2.id, selected: r2.id === e.rar }, [r2.n])); });
@@ -2072,6 +2105,7 @@
       h('label', { class: 'inl' }, ['Intervalo de ataque do monstro (s) ', h('input', { class: 'num', type: 'number', step: 0.1, value: S.mobDelay, on: { change: function (e) { S.mobDelay = Math.max(0.2, +e.target.value || 1.5); save(); } } })]),
       h('label', { class: 'inl' }, ['Elemento do ataque ', (function () { var s = h('select', { on: { change: function (e) { S.mobEle = e.target.value; save(); } } }); ['auto'].concat(Y.bonus.eles).forEach(function (x) { s.appendChild(h('option', { value: x, selected: x === S.mobEle }, [x === 'auto' ? 'do monstro' : x])); }); return s; })()]),
       h('label', { class: 'inl', title: 'Elemento do ataque básico e das habilidades sem elemento próprio (arma elemental, Endow)' }, ['Elemento da arma ', (function () { var s = h('select', { on: { change: function (e) { S.weaponEle = e.target.value; refresh(true); } } }); Y.bonus.eles.forEach(function (x) { s.appendChild(h('option', { value: x, selected: x === (S.weaponEle || 'Neutro') }, [x])); }); return s; })()]),
+      h('label', { class: 'inl', title: 'Garra de Tigre usada logo após Ruína (combo): ÷2 ×4/3 e dano fixo de Nv×500' }, [h('input', { type: 'checkbox', checked: !!S.tcCombo, on: { change: function (e) { S.tcCombo = e.target.checked; refresh(true); } } }), ' Garra de Tigre em combo ']),
       h('label', { class: 'inl' }, ['Regen HP/s ', h('input', { class: 'num', type: 'number', value: S.healPs, on: { change: function (e) { S.healPs = +e.target.value || 0; save(); } } })]),
       h('label', { class: 'inl' }, ['Regen SP/s ', h('input', { class: 'num', type: 'number', step: 0.5, value: S.spRegen, on: { change: function (e) { S.spRegen = +e.target.value || 0; save(); } } })])]));
     if (mon) {
@@ -2122,7 +2156,7 @@
     var runs = Math.min(S.runs, 200), res = [];
     [0, 1, 2].forEach(function (i) {
       var bb = stageBuild(i); if (!bb) return; var rr = stageR(i);
-      var cfg = { mon: mon, n: S.n, rot: rotAvail(), farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
+      var cfg = { mon: mon, n: S.n, rot: rotAvail(), farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', tcCombo: !!S.tcCombo, healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
       var one = D.simulate(rr, bb, cfg, false), mc = D.monteCarlo(rr, bb, cfg, runs);
       res.push({ i: i, lv: bb.lv, one: one, mc: mc });
     });
@@ -2143,7 +2177,7 @@
   function runSim(host) {
     var S = b.sim, mon = Y.monById[S.mon]; if (!mon) return;
     var si = simStgIdx(), bb = stageBuild(si), rr = stageR(si);
-    var cfg = { mon: mon, n: S.n, rot: rotAvail(), farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
+    var cfg = { mon: mon, n: S.n, rot: rotAvail(), farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', tcCombo: !!S.tcCombo, healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
     var one = D.simulate(rr, bb, cfg, true);
     var mc = D.monteCarlo(rr, bb, cfg, S.runs);
     simRes = { one: one, mc: mc, cfg: cfg, stg: si };
@@ -2266,7 +2300,7 @@
       list.forEach(function (x) {
         (x.fx || []).forEach(function (f) {
           if (!f.t) return; var gs = parseGrants(f.t); if (!gs.length) return;
-          var on = !f.c || !!E.condMult(f.c, { b: b, ref: e.ref || 0, names: names });
+          var on = !f.c || !!E.condMult(f.c, { b: b, ref: e.ref || 0, names: names, refs: (R && R.G && R.G.refs) || {}, grade: e.grade || 0, self: E.norm ? E.norm(it.n) : '' });
           gs.forEach(function (g) { out.push({ ae: g.ae, lv: g.lv, src: x.n, srcId: x.id, kind: 'item', on: on, txt: f.t }); });
         });
       });

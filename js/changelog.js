@@ -4,6 +4,69 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.2.21', d: '2026-12-01', t: 'Soma dos refinos, grau e conjuração fixa',
+    g: [
+      ['Equipamentos', [
+        'Novo campo Grau (D, C, B ou A) no editor dos equipamentos que têm efeito por grau. Os efeitos "Grau X ou mais:" e "[Grau X]" agora contam nas estatísticas conforme o grau escolhido. Na arma, o campo aparece quando outro item pede "Arma com Grau X ou mais".',
+        'Soma dos refinos dos conjuntos: "Soma dos refinos N ou mais", "A cada refino de cada peça (do conjunto)", "A cada vez que a soma dos refinos for N" e "Soma dos refinos de Bota, Capa e Armadura" passam a somar o refino das peças equipadas do conjunto, com os limites "até o N" quando existem.'
+      ]],
+      ['Conjuração fixa', [
+        'Conjuração fixa em segundos com "+" ou "-" e sem sinal ("Conjuração fixa 0,5 segundos" conta como redução), "Conjuração fixa e variável -N%" e "reduz conjuração fixa em N s" agora entram nas estatísticas.',
+        'Bônus de conjuração fixa e variável de uma habilidade específica (ex.: "Conjuração fixa de [Ressonância] -0,5 segundos", "Conjuração fixa e variável de [Oratio] -N%") passam a valer no tempo de conjuração dessa habilidade na simulação.'
+      ]],
+      ['Correções', [
+        'Linhas que o wiki traz duas vezes (texto e valor) não são mais somadas em dobro.',
+        'Itens que aparecem em duas listas de dados eram processados duas vezes pelo leitor de efeitos.',
+        'Mais efeitos reconhecidos: MHP, P.ATK, S.MATK, POW/STA/SPL/CON, RES/MRES, C.RATE, "Atraso após habilidade", "Dano mágico de todas as propriedades" e "dano de [habilidade]" sem colchetes.'
+      ]]
+    ]
+  },
+  {
+    v: '0.2.20', d: '2026-12-01', t: 'Efeitos que não contavam nas estatísticas e tetos dos bônus',
+    g: [
+      ['Correções', [
+        'A redução de pós-conjuração da Carta Kiel-D-01 (-30%) e da Carta Kiel Selada (-15%, e -5% a mais no +15) agora entra nas estatísticas.',
+        'Cerca de 1.300 linhas de efeito de equipamentos e cartas que só apareciam como texto agora contam nas estatísticas: pós-conjuração, conjuração variável e fixa, ATQ/ATQM, atributos, HP/SP, velocidade de ataque, dano de habilidades, EXP, drop, regeneração, cura recebida e resistências a raça, tamanho e propriedade. Inclui as condições de nível de base ("Se o nível de base for N ou superior") e de refino ("Ao refinar para +N").',
+        'Linhas logo abaixo de um cabeçalho de condição que o planner não entende (ex.: "Grau C ou mais:") continuam só como nota, para não contar bônus que talvez não estejam ativos.',
+        'Bônus de conjunto em que a lista de peças vinha vazia eram somados sempre. Agora as peças são reconhecidas pelo nome; quando não dá para identificar o conjunto, o bônus não é somado.'
+      ]],
+      ['Estatísticas', [
+        'Bônus acima do teto mostram o valor máximo e o excedente entre ( ). Passe o mouse para ver o teto e quanto está sobrando na build.',
+        'Tetos: redução de pós-conjuração, de conjuração variável, de conjuração fixa e de custo de SP 100%; velocidade de ataque 100%; chance de crítico 100; precisão perfeita 100%; ignorar DEF/DEF Mágica 100%; resistência a propriedade 90% (somando a resistência a todos os elementos); resistência a raça e a tamanho 100%; penetração 50%; ASPD no limite configurado (padrão 193).'
+      ]]
+    ]
+  },
+  {
+    v: '0.2.19', d: '2026-12-01', t: 'Mais habilidades de 4ª classe',
+    g: [
+      ['Habilidades', [
+        'Novas: Fúria do Furacão (VIT x 2 e fator de FOR+VIT, 6 golpes), Lâminas Devastadoras e Zona Gravitacional, com as porcentagens do cliente. Nas duas últimas o planner considera Físico Autodidata e Mágico Autodidata no nível 10, e a Lâminas Devastadoras não inclui o aumento de 50% contra alvos abaixo de 50% de HP.',
+        'Não entram por serem procs, buffs ou sequências de outras habilidades: Invocação do Abismo, Gemini Lumen, Punho Arcano, Disparo Selvagem, Distorção Crescente e Combo Rápido.'
+      ]]
+    ]
+  },
+  {
+    v: '0.2.18', d: '2026-12-01', t: 'Assalto do Falcão e mais habilidades',
+    g: [
+      ['Habilidades', [
+        'Novo: Assalto do Falcão (Atirador de Elite), com a fórmula da iRO Wiki: depende de AGI, DES, nível de base e dos níveis de Ataque Aéreo e Corvo de Aço (o planner considera 5 e 10).',
+        'Novos: Pétalas de Huuma (150% x nível + FOR + 100% x Arremessar Huuma 5, x nível de base / 100) e Kunai Explosiva (Perícia com Shuriken x (50 + DES/4) x nível x 0,4). Na Kunai Explosiva ainda não entram o bônus por Nível de Classe nem o ATQ da kunai.'
+      ]]
+    ]
+  },
+  {
+    v: '0.2.17', d: '2026-11-30', t: 'Garra de Tigre e mais habilidades de 3ª e 4ª classe',
+    g: [
+      ['Habilidades', [
+        'Nova habilidade Garra de Tigre (SR_TIGERCANNON), com a fórmula completa: parte do HP e do SP máximos, dano fixo irredutível (Nv × 240 + nível do alvo × 40) e opção de combo após Ruína (÷2 × 4/3 e Nv × 500). Fonte: iRO Wiki e rAthena. O YggIdle reduziu a parte de HP/SP sem divulgar o valor, então o resultado é uma estimativa máxima.',
+        'Novas habilidades concedidas por itens/Ascensão: Garra Sombria, Lâminas de Loki, Explosão Solar, Investida de Worg, Lança Canhão, Golpe Poderoso, Tiro Triplo e Chuva Severa, com as porcentagens do cliente (incluindo a soma de FOR, DES e AGI).'
+      ]],
+      ['Simulação', [
+        'Nova opção "Garra de Tigre em combo" nas configurações da simulação.'
+      ]]
+    ]
+  },
+  {
     v: '0.2.16', d: '2026-11-28', t: 'Pets, aviso de opção fora da pool e Árvore do Caos só no Fim do Jogo',
     g: [
       ['Etapas', [

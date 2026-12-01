@@ -549,6 +549,7 @@ img.mmapbig{width:100%;border-radius:10px;border:1px solid var(--line)}
 .skfk{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;opacity:.85}.skfk.kf{color:#e0905f}.skfk.km{color:#7fa6ee}.skfk.ko{color:var(--muted)}
 .skfb{padding:0 12px 12px}.skfb .bul li{font-size:13px;line-height:1.5}.skfb .stip{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .coff{color:#e25b4f;font-weight:600;font-size:.92em;cursor:help;white-space:nowrap}
+.capx{color:#e0a43a;font-weight:600;font-size:.92em;cursor:help;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:2px}
 .coffnote{font-size:12px;line-height:1.4;padding:6px 10px;margin:2px 0 6px;border-radius:8px;background:rgba(226,91,79,.08);border:1px solid rgba(226,91,79,.35);color:var(--muted);cursor:help}
 /* opção fora da pool do item */
 select.offpool{border-color:#e0913a;color:#f0a85a;background:rgba(224,145,58,.1)}

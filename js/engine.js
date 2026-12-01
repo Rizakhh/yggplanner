@@ -91,7 +91,7 @@
 
   // ---------- condições ----------
   function slotRef(b, which) {
-    var sl = { 'Armadura': 'body', 'Batina': 'body', 'Manto': 'cloak', 'Capa': 'cloak', 'Botas': 'shoes', 'Calçado': 'shoes', 'Arma': 'weapon', 'Escudo': 'shield', 'Elmo': 'headT', 'Joia': 'sS', 'Jóia': 'sS' };
+    var sl = { 'Armadura': 'body', 'Batina': 'body', 'Manto': 'cloak', 'Capa': 'cloak', 'Botas': 'shoes', 'Bota': 'shoes', 'Calçado': 'shoes', 'Arma': 'weapon', 'Escudo': 'shield', 'Elmo': 'headT', 'Joia': 'sS', 'Jóia': 'sS' };
     var parts = which.split(/ ou /), best = 0;
     var out = [];
     parts.forEach(function (p) {
@@ -106,17 +106,40 @@
     txt.split(/ e /).forEach(function (grp) { tot += slotRef(b, grp); });
     return tot;
   }
+  // soma dos refinos do conjunto: o próprio item + a peça equipada (de maior refino) de cada grupo do conjunto.
+  // pcap: limite por peça ("até o +N"). Cartas no conjunto contam 0.
+  function setSum(c, ctx) {
+    var pc = c.pcap || 99, tot = Math.min(ctx.ref || 0, pc);
+    c.set.forEach(function (g) {
+      if (ctx.self && g.some(function (n) { return norm(n) === ctx.self; })) return; // o grupo é o próprio item
+      var best = 0; g.forEach(function (n) { var r = ctx.refs && ctx.refs[norm(n)]; if (r > best) best = r; });
+      tot += Math.min(best, pc);
+    });
+    return tot;
+  }
   function condMult(c, ctx) {
     if (!c) return 1;
     var b = ctx.b;
-    if (c.proc) return 0;
+    if (c.proc || c.unk) return 0;
+    // grau do próprio equipamento / da arma (pré-condições; combinam com as demais)
+    if (c.grade && (ctx.grade || 0) < c.grade) return 0;
+    if (c.gradeW && (((b.eq && b.eq.weapon) || {}).grade || 0) < c.gradeW) return 0;
+    var bySum = c.sset != null || c.everySet || c.everySum || c.sum === 'conjunto';
     if (c.set) {
+      if (!c.set.length) return 0; // conjunto sem peças conhecidas: não conta
       for (var i = 0; i < c.set.length; i++) {
         var ok = c.set[i].some(function (n) { return ctx.names[norm(n)]; });
         if (!ok) return 0;
       }
+      if (bySum) {
+        var ss = setSum(c, ctx);
+        if (c.sset != null) return ss >= c.sset ? 1 : 0;
+        if (c.sum === 'conjunto') return ss >= c.r ? 1 : 0;
+        if (c.everySet) return Math.floor(Math.min(ss, c.cap || 1e9) / c.everySet);
+        return Math.floor(ss / c.everySum);
+      }
       if (!c.sum) return 1;
-    }
+    } else if (bySum) return 0; // soma de conjunto sem conjunto conhecido: não conta
     if (c.sum) return sumRef(b, c.sum) >= c.r ? 1 : 0;
     if (c.rx) return slotRef(b, c.rx) >= c.r ? 1 : 0;
     if (c.every) {
@@ -216,7 +239,7 @@
   function eqGems(sl, e) { var cs = cardSlot(sl, e); return (e.gem || []).filter(function (cid, gi) { return cardFits(cs, cid, gi); }); }
   function enchOf(it, e) { return canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : []; }
   function gather(b) {
-    var B = {}, notes = [], names = {}, parts = [];
+    var B = {}, notes = [], names = {}, parts = [], refs = {};
     var eqs = [];
     SLOTS.forEach(function (sl) {
       var e = b.eq[sl]; if (!e) return;
@@ -224,6 +247,7 @@
       if (isLeftWeapon(sl, it) && !leftOk(b, it)) return; // arma na mão esquerda sem a regra de duas armas: não conta
       eqs.push({ sl: sl, e: e, it: it });
       names[norm(it.n)] = 1;
+      refs[norm(it.n)] = Math.max(refs[norm(it.n)] || 0, e.ref || 0);
       eqCards(sl, e).forEach(function (cid) { names[norm(Y.itemById[cid].n)] = 1; });
       // gemas não contam para combos de cartas
       enchOf(it, e).forEach(function (cid) { names[norm(Y.itemById[cid].n)] = 1; });
@@ -231,7 +255,7 @@
     var base = { atk: 0, def: 0, mdef: 0, matk: 0, wAtk: 0, wMatk: 0, wlv: 1, wtype: 'Fist', refAtk: 0, refOver: 0, twoH: 0 };
     eqs.forEach(function (o) {
       var e = o.e, it = o.it, ref = e.ref || 0;
-      var ctx = { b: b, ref: ref, names: names };
+      var ctx = { b: b, ref: ref, names: names, refs: refs, grade: e.grade || 0, self: norm(it.n) };
       if (o.sl === 'weapon') {
         base.wAtk = it.a || 0; base.wMatk = it.ma || 0; base.wlv = it.wl || 1; base.wtype = it.w || 'Fist'; base.twoH = it.th || 0;
         var tb = Y.ra.refine['Weapon' + Math.min(5, Math.max(1, base.wlv))];
@@ -279,7 +303,7 @@
     (b.extra || []).forEach(function (x) { if (x.k && x.v) add(B, x.k, +x.v); });
     // fontes externas (Árvore do Caos, consumíveis…) registradas pela interface
     HOOKS.forEach(function (f) { f(b, B, notes, add); });
-    return { B: B, notes: notes, base: base, names: names };
+    return { B: B, notes: notes, base: base, names: names, refs: refs };
   }
 
   // ---------- HP/SP base ----------
@@ -371,6 +395,9 @@
     am = Math.max(2000 - cap * 10, Math.floor(am * (100 - pct) / 100));
     R.amotion = am;
     R.aspdEff = Math.round((2000 - am) / 10);
+    // ASPD sem o teto (para mostrar o excedente)
+    var rawA = a + (B.aspd || 0), rawP = Math.min(B.aspdPct || 0, 100);
+    R.aspdCap = cap; R.aspdRaw = Math.round((2000 - Math.floor((2000 - rawA * 10) * (100 - rawP) / 100)) / 10);
     R.adelay = am * 2; // ms entre ataques básicos
     R.aps = 1000 / R.adelay;
     // conjuração

@@ -58,6 +58,8 @@ window.YGG = window.YGG || {};
   P('charge2', 'Disparo Perfeito (Focused Arrow Strike)', 5, lin(450, 100), { r: 'r', sp: [25, 0], w: ['Bow'], c: [1.5, 0], cr: 1 });
   P('sharp', 'Rajada Certeira (Sharpshooting)', 5, lin(300, 50), { r: 'r', sp: [18, 0], w: ['Bow'], cr: 1, a: 3 });
   P('blitz', 'Golpe do Falcão (Blitz Beat)', 5, lin(150, 100), { r: 'r', e: 'Neutro', sp: [10, 0], a: 3, hl: 'blitz' });
+  // Assalto do Falcão: % = ((2 x floor(AGI/2) + 2 x floor(DES/10) + 20 x Nv Ataque Aéreo + 6 x Nv Corvo de Aço) x Nv + 6 x Corvo de Aço) x (Corvo de Aço/20 + Nv + Nv Base/50). Considera Ataque Aéreo 5 e Corvo de Aço 10 (iRO Wiki, mai/2020).
+  P('falconassault', 'Assalto do Falcão (Falcon Assault)', 5, lin(0, 0), { ae: 'SN_FALCONASSAULT', fa: 1, r: 'r', e: 'Neutro', sp: [26, 4], c: [0.5, 0], fc: 0.5, d: 0.5, cd: 0.5 });
   P('phantasmic', 'Flecha Fantasma (Phantasmic Arrow)', 1, lin(150, 0), { r: 'r', sp: [10, 0], w: ['Bow'], a: 3 });
   P('aimed', 'Tiro Preciso (Aimed Bolt)', 10, lin(100, 30), { r: 'r', h: 2, sp: [15, 0], w: ['Bow'] });
   P('arrowstorm', 'Tempestade de Flechas (Arrow Storm)', 10, lin(500, 100), { r: 'r', a: 9, sp: [40, 0], w: ['Bow'], c: [1, 0], d: 1.5 });
@@ -162,6 +164,28 @@ window.YGG = window.YGG || {};
   P('hesperus', 'Trindade (Hesperus Lit)', 5, lin(0, 300), { ae: 'LG_HESPERUSLIT', bl: 1, w: ['1hSpear', '2hSpear'], sp: [80, 0], d: 0.5, cd: 3 });
   P('rushstrike', 'Rush Strike', 5, lin(0, 12250), { ae: 'MT_RUSH_STRIKE', h: 7, a: 9, bl: 1, w: ['2hAxe'], sp: [60, 0], d: 1, cd: 1 });
   P('triplelaser', 'Triple Laser', 5, lin(1950, 3450), { ae: 'MT_TRIPLE_LASER', h: 3, r: 'r', bl: 1, cr: 1, sp: [60, 0], c: [1, 0], fc: 0.5, d: 0.25, cd: 0.35 });
+  // 3ª/4ª classe: % da descrição do cliente (nov/2026). ad = soma fixa em % (atributo x fator), antes do x Nível de Base / 100.
+  P('darkcrow', 'Garra Sombria (Dark Claw)', 5, lin(0, 100), { ae: 'GC_DARKCROW', sp: [10, 12], d: 0.5 });
+  P('rollingcutter', 'Lâminas de Loki (Rolling Cutter)', 5, lin(50, 80), { ae: 'GC_ROLLINGCUTTER', a: 25, w: ['Katar'], sp: [5, 0], d: 0.5 });
+  P('solarburst', 'Explosão Solar (Solar Burst)', 10, lin(1000, 220), { ae: 'SJ_SOLARBURST', a: 25, bl: 1, sp: [31, 3], d: 0.5 });
+  P('wugstrike', 'Investida de Worg (Worg Strike)', 5, lin(0, 200), { ae: 'RA_WUGSTRIKE', r: 'r', sp: [18, 2], d: 1 });
+  P('cannonspear', 'Lança Canhão (Cannon Spear)', 5, lin(0, 140), { ae: 'LG_CANNONSPEAR', r: 'r', a: 25, bl: 1, strl: 1, cr: 1, w: ['1hSpear', '2hSpear'], sp: [5.8, 1.4], d: 0.6 });
+  P('powerswing', 'Golpe Poderoso (Power Swing)', 10, lin(300, 100), { ae: 'NC_POWERSWING', bl: 1, ad: { str: 0.5, dex: 0.5 }, sp: [18, 2], d: 0.75 });
+  P('triangleshot', 'Tiro Triplo (Triangle Shot)', 10, lin(0, 230), { ae: 'SC_TRIANGLESHOT', r: 'r', h: 3, bl: 1, ad: { agi: 3 }, w: ['Bow'], sp: [20, 2], d: 0.6, cd: 0.5 });
+  P('rainstorm', 'Chuva Severa (Severe Rainstorm)', 5, lin(0, 100), { ae: 'WM_SEVERE_RAINSTORM', r: 'r', a: 25, h: 11, ph: 1, bl: 1, ad: { dex: 1 / 300, agi: 1 / 200 }, w: ['Bow', 'Musical', 'Whip'], sp: [70, 10], c: [1, 0.5], fc: 0.5, cd: 2 });
+  // 4ª classe / Ninja (cliente): Huuma Ranka = (150% x Nv + FOR + 100% x Arremessar Huuma 5) x Nv Base/100; Bakuretsu pela fórmula do cliente (Perícia com Shuriken 10)
+  P('huumaranka', 'Pétalas de Huuma (Huuma Ranka)', 10, lin(500, 150), { ae: 'KO_HUUMARANKA', r: 'r', a: 25, h: 5, bl: 1, ad: { str: 1 }, w: ['Huuma'], sp: [20, 2], c: [1.5, 0], d: 0.5, cd: 2 });
+  P('bakuretsu', 'Kunai Explosiva (Bakuretsu Kunai)', 5, lin(0, 0), { ae: 'KO_BAKURETSU', bk: 1, r: 'r', a: 25, bl: 1, sp: [4, 1], c: [0.6, 0.4], d: 1, cd: 2 });
+  // Cliente (dez/2026). Axe Tornado: (200% + 180% x Nv + VIT x 2) x (1 + (FOR+VIT)/250) x Nv Base/100, 6 golpes.
+  // Mega Sonic Blow: 800% + 150% x Nv + 5% x Nv x Físico Autodidata (assumido 10); +50% se o alvo tiver menos de 50% de HP não entra.
+  // Ground Gravitation: 1º dano 3000% + 1500% x Nv, +4% x Nv x Mágico Autodidata (10); 2º dano 400% + 300% x Nv, +2% x Nv x M.A., 10 vezes em 5 s.
+  P('axetornado', 'Fúria do Furacão (Axe Tornado)', 5, lin(200, 180), { ae: 'NC_AXETORNADO', a: 25, h: 6, bl: 1, ad: { vit: 2 }, sf: { str: 0.004, vit: 0.004 }, w: ['1hAxe', '2hAxe'], sp: [45, 0], d: 0.5, cd: 3 });
+  P('megasonic', 'Lâminas Devastadoras (Mega Sonic Blow)', 10, lin(800, 200), { ae: 'HN_MEGA_SONIC_BLOW', bl: 1, cr: 1, sp: [40, 2], d: 0.5 });
+  M('groundgrav', 'Zona Gravitacional (Ground Gravitation)', 10, lin(7000, 4740), { ae: 'HN_GROUND_GRAVITATION', a: 25, h: 11, bl: 1, e: 'Neutro', sp: [90, 3], d: 1 });
+
+  // Garra de Tigre: % = (HP máx x (10+2Nv)% + SP máx x (5+Nv)%) / 4 x Nv de Base / 100 (combo: / 2 x 4/3) + dano fixo Nv x 240 (combo x 500) + Nv do alvo x 40.
+  // Fonte: iRO Wiki "Tiger Cannon" e rAthena battle.cpp. O YggIdle reduziu a parte de HP/SP (valor não divulgado): o número é uma estimativa máxima.
+  P('tigercannon', 'Garra de Tigre (Tiger Cannon)', 10, lin(0, 0), { ae: 'SR_TIGERCANNON', tc: 1, bl: 1, w: ['Knuckle'], sp: [25, 5], c: [1.1, 0], d: 1, cd: 3, a: 9 });
 
   // ---- YggIdle: % e golpes conferidos com as descrições do jogo (nov/2026).
   // ph: 1 = m é % por golpe (o dano total é m x golpes); sem ph, m é o total dividido entre os golpes.
@@ -241,7 +265,7 @@ window.YGG = window.YGG || {};
     // Arqueiro
     { id: 'arc', n: 'Arqueiro', line: 'Arqueiro', tier: 1, rj: 'Archer', parent: 'nov', wp: ['Fist', 'Dagger', 'Bow'], items: ['Aprendiz', 'Arqueiro'], sk: ['ds', 'shower', 'twilight'] },
     { id: 'hun', n: 'Caçador', line: 'Arqueiro', tier: 2, rj: 'Hunter', parent: 'arc', wp: ['Fist', 'Dagger', 'Bow'], items: ['Aprendiz', 'Arqueiro', 'Caçador'], sk: ['blitz', 'sharp', 'phantasmic', 'aimed', 'impos'] },
-    { id: 'sni', n: 'Atirador de Elite', line: 'Arqueiro', tier: 3, rj: 'Sniper', parent: 'hun', wp: ['Fist', 'Dagger', 'Bow'], items: ['Aprendiz', 'Arqueiro', 'Caçador', 'Atirador de Elite'], sk: ['charge2', 'arrowstorm'] },
+    { id: 'sni', n: 'Atirador de Elite', line: 'Arqueiro', tier: 3, rj: 'Sniper', parent: 'hun', wp: ['Fist', 'Dagger', 'Bow'], items: ['Aprendiz', 'Arqueiro', 'Caçador', 'Atirador de Elite'], sk: ['charge2', 'arrowstorm', 'falconassault'] },
     { id: 'bar', n: 'Bardo', line: 'Arqueiro', tier: 2, rj: 'Bard', parent: 'arc', wp: ['Fist', 'Dagger', 'Bow', 'Musical'], items: ['Aprendiz', 'Arqueiro', 'Bardo'], sk: ['musical', 'slinging'] },
     { id: 'min', n: 'Menestrel', line: 'Arqueiro', tier: 3, rj: 'Minstrel', parent: 'bar', wp: ['Fist', 'Dagger', 'Bow', 'Musical'], items: ['Aprendiz', 'Arqueiro', 'Bardo', 'Menestrel'], sk: ['arrowstorm'] },
     { id: 'dan', n: 'Odalisca', line: 'Arqueiro', tier: 2, rj: 'Dancer', parent: 'arc', wp: ['Fist', 'Dagger', 'Bow', 'Whip'], items: ['Aprendiz', 'Arqueiro', 'Odalisca', 'Dançarina'], sk: ['musical', 'slinging'] },
