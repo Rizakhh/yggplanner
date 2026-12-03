@@ -8,6 +8,9 @@ window.YGG = window.YGG || {};
 
   // ---------- itens (atualização do YggIdle de 25/11/2026) ----------
   var P = {
+    // ---------- atualização do YggIdle de 02/12/2026 ----------
+    // Pente Vermelho: "Taxa de Crítico + 6" vinha só como texto
+    5444: { fx: [{ c: null, s: { crit: 6 } }] },
     // Carta Cabra Macho (normal e Selada): agora na Capa; o bônus por refino usa o refino da Capa (até +10)
     27175: { s: 'cloak', fx: [{ c: null, s: { 'resEle:Neutro': 10 } }, { c: { every: 1, cap: 10 }, s: { hpPct: 1, 'resEle:Neutro': 2 } }] },
     1280205: { s: 'cloak', fx: [{ c: null, s: { 'resEle:Neutro': 5 } }, { c: { every: 1, cap: 10 }, s: { 'resEle:Neutro': 1 } }] },

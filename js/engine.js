@@ -138,7 +138,7 @@
         if (c.everySet) return Math.floor(Math.min(ss, c.cap || 1e9) / c.everySet);
         return Math.floor(ss / c.everySum);
       }
-      if (!c.sum) return 1;
+      // sem soma: segue para as demais condições do mesmo bloco (ex.: conjunto + Nv. base 175, conjunto + refino)
     } else if (bySum) return 0; // soma de conjunto sem conjunto conhecido: não conta
     if (c.sum) return sumRef(b, c.sum) >= c.r ? 1 : 0;
     if (c.rx) return slotRef(b, c.rx) >= c.r ? 1 : 0;

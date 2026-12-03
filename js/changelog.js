@@ -4,6 +4,25 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.2.22', d: '2026-12-03', t: 'Itens da atualização de 02/12 e correções pelo cliente do jogo',
+    g: [
+      ['Itens novos', [
+        'Itens da atualização de 02/12: Foice da Malícia, Carta Dragão Púrpura e [Visual] Gorro de Natal, além das descrições novas de cerca de 70 equipamentos e cartas (ex.: Asas de Arcanjo Caído, Espinho Violeta, Gorro Felino Poderoso e Mágico, Placas Heroicas, Carta Buwaya, Carta Bijou, Carta Fofinho, Carta Malícia e Carta Ceifador Ankou).',
+        '17 cartas de acessório que não apareciam no planner, como Carta Noviços do Caos, Carta Monarca Lich, Carta Lorde das Trevas, Carta Bomi, Carta Gigantes e Carta Aranha Mecânica.'
+      ]],
+      ['Correções pelo cliente', [
+        'Slots de carta conferidos com a tabela do servidor: 2.133 equipamentos que apareciam sem slot agora têm os espaços certos (ex.: Adaga Ninja com 2 slots).',
+        'ATQM, DEFM, DEF, nível necessário e nível da arma de 80 itens corrigidos pela descrição do jogo (ex.: Adaga Ninja com ATQM 250).',
+        'Conjuntos que faltavam em 30 itens agora contam (ex.: Adaga Ninja + Bazerald, Carta Caídos, Botas Veteranas, Luvas Felpudas, Carta Raposa Raivosa e Carta Arqueiro Cruel).',
+        'Categoria das cartas (normal, miniboss ou MVP) conferida com as gemas do jogo, o que define o encaixe de gema certo.'
+      ]],
+      ['Cálculo', [
+        'Bônus de conjunto com outra condição (Nv. base, refino, a cada N refinos ou atributos) agora respeitam essa condição. Antes valiam sempre que o conjunto estava equipado.',
+        'Efeitos de "chance de ativar um efeito" e "Durante a transformação" não contam mais como bônus fixos.'
+      ]]
+    ]
+  },
+  {
     v: '0.2.21', d: '2026-12-01', t: 'Soma dos refinos, grau e conjuração fixa',
     g: [
       ['Equipamentos', [
