@@ -236,6 +236,8 @@
   // slot que decide as cartas: arma na mão esquerda recebe cartas de arma
   function cardSlot(sl, e) { return sl === 'shield' && e && isLeftWeapon(sl, e.id) ? 'weapon' : sl; }
   function eqCards(sl, e) { var cs = cardSlot(sl, e); return (e.cards || []).filter(function (cid) { return cardFits(cs, cid); }); }
+  // gema de carta: mantém os efeitos da carta, mas perde os de conjunto (combo com outro item ou carta)
+  function gemFx(c) { return c && c.fx ? c.fx.filter(function (f) { return !(f.c && f.c.set); }) : []; }
   function eqGems(sl, e) { var cs = cardSlot(sl, e); return (e.gem || []).filter(function (cid, gi) { return cardFits(cs, cid, gi); }); }
   function enchOf(it, e) { return canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : []; }
   function gather(b) {
@@ -272,10 +274,11 @@
       } else { base.ammoAtk = it.a || 0; }
       applyFx(B, it.fx, ctx, notes, it.n);
       // cartas e gemas
-      eqCards(o.sl, e).concat(eqGems(o.sl, e), enchOf(it, e)).forEach(function (cid) {
+      eqCards(o.sl, e).concat(enchOf(it, e)).forEach(function (cid) {
         if (!cid) return; var c = Y.itemById[cid]; if (!c) return;
         applyFx(B, c.fx, ctx, notes, c.n);
       });
+      eqGems(o.sl, e).forEach(function (cid) { var c = cid && Y.itemById[cid]; if (c) applyFx(B, gemFx(c), ctx, notes, c.n); });
       // bônus aleatórios próprios do item (ex.: Joia do Destino): a raridade sobe com o refino e cada raridade libera 1 linha
       if (it.jl) {
         var jr = jlRarity(it, ref);
@@ -422,7 +425,7 @@
     ST: ST, TR: TR, SLOTS: SLOTS, SLOT_NAMES: SLOT_NAMES, SLOT_TYPE: SLOT_TYPE, CARD_TYPE: CARD_TYPE, GEM_SLOTS: GEM_SLOTS, SIZEFIX: SIZEFIX, RANGED: RANGED,
     newBuild: newBuild, newEq: newEq, compute: compute, gather: gather, statPointsTotal: statPointsTotal, isHigh: isHigh, EXPANDED: EXPANDED, statCost: statCost, statSpent: statSpent,
     SHADOW: SHADOW, VISUAL: VISUAL, EXTRA_SLOT: EXTRA_SLOT, jlRarity: jlRarity,
-    lineRange: lineRange, resolveKey: resolveKey, BT: BT, norm: norm, hooks: HOOKS, condMult: condMult, canEnch: canEnch, cardFits: cardFits, itemFits: itemFits,
+    lineRange: lineRange, resolveKey: resolveKey, BT: BT, norm: norm, hooks: HOOKS, condMult: condMult, gemFx: gemFx, canEnch: canEnch, cardFits: cardFits, itemFits: itemFits,
     dualRule: dualRule, leftOk: leftOk, isLeftWeapon: isLeftWeapon, cardSlot: cardSlot
   };
 })();

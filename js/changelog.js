@@ -4,6 +4,14 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.2.22-hf1', d: '2026-12-03', t: 'Gemas de carta sem bônus de conjunto',
+    g: [
+      ['Correções', [
+        'Carta encaixada como gema mantém os efeitos próprios, mas perde os efeitos de conjunto (combo com outro item ou carta), como no jogo. Antes o combo da gema contava se a outra peça estivesse equipada. A gema também não conta como peça para o conjunto de outros itens.'
+      ]]
+    ]
+  },
+  {
     v: '0.2.22', d: '2026-12-03', t: 'Itens da atualização de 02/12 e correções pelo cliente do jogo',
     g: [
       ['Itens novos', [

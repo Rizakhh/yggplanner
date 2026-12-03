@@ -1338,7 +1338,7 @@
       ench = E.canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : [];
     cards.concat(gems, ench).forEach(function (cid, i) {
       var c = Y.itemById[cid]; if (!c) return;
-      var isG = i >= cards.length && i < cards.length + gems.length, rows = fxList(c.fx, ctx);
+      var isG = i >= cards.length && i < cards.length + gems.length, rows = fxList(isG ? E.gemFx(c) : c.fx, ctx);
       var ttl = (isG ? 'Gema: ' : i >= cards.length ? 'Encantamento: ' : 'Carta: ') + c.n;
       if (!rows.length && !(c.fx && c.fx.length)) { var ds = c.f || (Y.citemsF || {})[c.id]; if (ds) rows = [{ t: String(ds).slice(0, 160) }]; }
       blocks.push(fxBlock(ttl, rows, isG ? 'gem' : i >= cards.length ? 'enc' : 'crd', used));
@@ -2296,9 +2296,11 @@
     var out = [], names = (R && R.G && R.G.names) || {};
     E.SLOTS.forEach(function (sl) {
       var e = b.eq[sl]; if (!e) return; var it = Y.itemById[e.id]; if (!it) return;
-      var list = [it].concat((e.cards || []).concat(e.gem || []).map(function (c) { return c && Y.itemById[c]; }).filter(Boolean));
-      list.forEach(function (x) {
-        (x.fx || []).forEach(function (f) {
+      var byId = function (c) { return c && Y.itemById[c] ? { x: Y.itemById[c] } : null; };
+      var list = [{ x: it }].concat((e.cards || []).map(byId), (e.gem || []).map(function (c) { var o = byId(c); if (o) o.g = 1; return o; })).filter(Boolean);
+      list.forEach(function (o) {
+        var x = o.x;
+        (o.g ? E.gemFx(x) : x.fx || []).forEach(function (f) {
           if (!f.t) return; var gs = parseGrants(f.t); if (!gs.length) return;
           var on = !f.c || !!E.condMult(f.c, { b: b, ref: e.ref || 0, names: names, refs: (R && R.G && R.G.refs) || {}, grade: e.grade || 0, self: E.norm ? E.norm(it.n) : '' });
           gs.forEach(function (g) { out.push({ ae: g.ae, lv: g.lv, src: x.n, srcId: x.id, kind: 'item', on: on, txt: f.t }); });
