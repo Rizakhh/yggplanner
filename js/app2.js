@@ -553,7 +553,7 @@
       afterCast: ['def', 'Redução de pós-conjuração', pct(v, true), 43], spCost: ['def', 'Custo de SP das habilidades', pct(v), 44], aspdPct: ['def', 'Velocidade de ataque', pct(v), 45], aspd: ['def', 'Velocidade de ataque (fixa)', fl(v), 46],
       critPct: ['def', 'Chance de crítico', pct(v), 47], hitPct: ['def', 'Precisão percentual', pct(v), 48], fleePct: ['def', 'Esquiva percentual', pct(v), 49], perfHit: ['def', 'Precisão perfeita', pct(v), 50],
       healPct: ['def', 'Cura recebida', pct(v), 51], potHeal: ['def', 'Cura das poções', pct(v), 52], regenHp: ['def', 'Regeneração de HP', pct(v), 53], regenSp: ['def', 'Regeneração de SP', pct(v), 54],
-      moveSpd: ['def', 'Velocidade de movimento', pct(v), 55], uninterrupt: ['def', 'Conjuração ininterrupta', '✓', 56], noSizePen: ['def', 'Sem penalidade de tamanho da arma', '✓', 56], critDouble: ['def', 'Crítico duplo', '✓', 57],
+      moveSpd: ['def', 'Velocidade de movimento', pct(v), 55], uninterrupt: ['def', 'Conjuração ininterrupta', '✓', 56], noSizePen: ['def', 'Sem penalidade de tamanho da arma', '✓', 56], basicArea: ['dmg', 'Ataque básico em área 5x5', 'até ' + fmt(v, 0) + ' alvos', 90], basicChain: ['dmg', 'Reação em cadeia do ataque básico', fmt(v, 0) + '% por inimigo', 91], critDouble: ['def', 'Crítico duplo', '✓', 57],
       expPct: ['exp', 'EXP de abate', pct(v), 1], expBoss: ['exp', 'EXP de chefe', pct(v), 2], expCaos: ['exp', 'Experiência do Caos', pct(v), 3], expCaosParty: ['exp', 'Experiência do Caos em grupo', pct(v), 4],
       dropPct: ['exp', 'Chance de drop', pct(v), 5], zenyBag: ['exp', 'Sacola de Zeny', '+' + fmt(v, 1) + '‰', 8], zenyKill: ['exp', 'Zeny por monstro abatido', fl(v), 9],
       zenyBagSomb: ['exp', 'Sacola de Zeny no Sombrio (pontos)', fl(v), 10], zenyBagInf: ['exp', 'Sacola de Zeny no Inferno e Abismo (pontos)', fl(v), 11],
@@ -2193,7 +2193,7 @@
     if (mon && (!S.map || maps.indexOf(S.map) < 0)) S.map = maps[0] || null;
     var z = D.zoneOf(b), zm = D.zoneMult(R, b, {}, false);
     var mapUrl = S.map ? 'url(' + ART + 'mapas/' + S.map + '.png)' : 'none';
-    var basic = mon ? D.skillDamage(R, b, D.BASIC, 1, mon, S) : null;
+    var basic = mon ? D.skillDamage(R, b, D.basicOf(R), 1, mon, S) : null;
     var zk = b.opt.zone2 || 'normal';
     var stage = h('div', { class: 'simstage z-' + zk, style: '--map:' + mapUrl + ';--lc:' + Y.lineColor(b.cls) }, [
       h('div', { class: 'sky' }), h('div', { class: 'hills' }), h('div', { class: 'ground' }), h('div', { class: 'fog' }), h('span', { class: 'motes' }),
@@ -2228,16 +2228,25 @@
     // dano esperado
     var dm = h('div', { class: 'card' }, [h('h3', null, ['Dano esperado' + (mon ? ' contra ' + mon.n : '')])]);
     if (mon) {
-      var rows = [{ n: 'Ataque básico', s: D.BASIC, lv: 1 }].concat(simSkills().filter(function (s) { return s.k !== 'b' && (!s.w || s.w.indexOf(R.wtype) >= 0); }).map(function (s) { return { n: s.n, s: s, lv: b.skills[s.id] != null ? b.skills[s.id] : s.max }; }));
+      var BS = D.basicOf(R), AC = D.autoBasic(R, b, mon, S), bcyc = Math.max(0.2, R.adelay / 1000);
+      var rows = [{ n: 'Ataque básico' + (BS.a > 1 ? ' (área, até ' + BS.a + ' alvos)' : ''), s: BS, lv: 1 }].concat(simSkills().filter(function (s) { return s.k !== 'b' && (!s.w || s.w.indexOf(R.wtype) >= 0); }).map(function (s) { return { n: s.n, s: s, lv: b.skills[s.id] != null ? b.skills[s.id] : s.max }; }));
       var tb = h('table', { class: 'tbl' }, [h('tr', null, ['Ataque', 'Nv', 'Por golpe', 'Crítico', 'Por uso', 'Ciclo', 'DPS', 'Usos p/ matar'].map(function (x) { return h('th', null, [x]); }))]);
       rows.forEach(function (r) {
-        var x = D.skillDamage(R, b, r.s, r.lv, mon, S), tm = r.s === D.BASIC ? { cycle: R.adelay / 1000, cd: 0 } : D.timing(R, r.s, r.lv), cyc = Math.max(0.2, tm.cycle + (tm.cd || 0));
+        var x = D.skillDamage(R, b, r.s, r.lv, mon, S), tm = r.s.id === 'basic' ? { cycle: R.adelay / 1000, cd: 0 } : D.timing(R, r.s, r.lv), cyc = Math.max(0.2, tm.cycle + (tm.cd || 0));
         var nm = h('span', { class: 'mcell' }, [SKA[r.s.id] ? skillIcon(SKA[r.s.id]) : null, r.n]); if (SKA[r.s.id]) skTip(nm, SKA[r.s.id], r.lv, r.s.max);
         tb.appendChild(h('tr', null, [h('td', null, [nm]), h('td', null, [String(r.lv)]), h('td', null, [fmt(x.min) + '–' + fmt(x.max)]), h('td', null, [x.critCh ? fmt(x.critAvg) + ' (' + fmt(x.critCh * 100) + '%)' : '—']),
           h('td', null, [h('b', null, [fmt(x.perCast)])]), h('td', null, [fmt(cyc, 2) + ' s']), h('td', null, [fmt(x.perCast / cyc)]), h('td', null, [x.perCast > 0 ? fmt(Math.ceil(mon.hp / x.perCast)) : '∞'])]));
       });
+      AC.forEach(function (x) {
+        var st = x.st, pc = st.perCast * x.ch;
+        var nm = h('span', { class: 'mcell' }, [SKA[x.s.id] ? skillIcon(SKA[x.s.id]) : null, x.s.n + ' (automático, ' + fmt(x.ch * 100) + '% por ataque básico)']); if (SKA[x.s.id]) skTip(nm, SKA[x.s.id], x.lv, x.s.max);
+        tb.appendChild(h('tr', { title: x.src }, [h('td', null, [nm]), h('td', null, [String(x.lv)]), h('td', null, [fmt(st.min) + '–' + fmt(st.max)]), h('td', null, [st.critCh ? fmt(st.critAvg) + ' (' + fmt(st.critCh * 100) + '%)' : '—']),
+          h('td', null, [h('b', null, [fmt(pc)]), h('small', { class: 'mut' }, [' por ataque básico'])]), h('td', null, [fmt(bcyc, 2) + ' s']), h('td', null, [fmt(pc / bcyc)]), h('td', null, ['—'])]));
+      });
       dm.appendChild(tb);
-      dm.appendChild(h('div', { class: 'tip' }, ['Já considera acerto, crítico, elemento, tamanho, DEF/DEFM, aura do local (' + z.n + ') e Penetração de Redução. DPS de um alvo, sem SP nem recargas compartilhadas: a simulação abaixo cuida disso.']));
+      dm.appendChild(h('div', { class: 'tip' }, ['Já considera acerto, crítico, elemento, tamanho, DEF/DEFM, aura do local (' + z.n + ') e Penetração de Redução. DPS de um alvo, sem SP nem recargas compartilhadas: a simulação abaixo cuida disso.' +
+        (BS.a > 1 ? ' O ataque básico acerta cada monstro da área com o dano da tabela' + (BS.chain ? ' e tem ' + fmt(BS.chain) + '% de chance por inimigo atingido de espalhar o golpe (reação em cadeia)' : '') + '; com vários monstros, use a simulação.' : '') +
+        (AC.length ? ' As habilidades automáticas somam ao DPS do ataque básico.' : '')]));
     } else dm.appendChild(h('div', { class: 'mut' }, ['Escolha um monstro para ver o dano.']));
     t.appendChild(h('div', { class: 'simgrid' }, [win, dm]));
   }
@@ -2409,7 +2418,7 @@
   [['cura', 'AL_HEAL'], ['perfeicao de arma', 'BS_WEAPONPERFECT'], ['esferas dagua', 'WZ_WATERBALL'], ['esferas d agua', 'WZ_WATERBALL']].forEach(function (x) { if (!SKN[x[0]]) SKN[x[0]] = x[1]; });
   var SKC = {}; Object.keys(SKN).forEach(function (k) { var c = k.replace(/ /g, ''); if (!SKC[c]) SKC[c] = SKN[k]; });
   function skFind(s) { var k = nrm(s); return SKN[k] || SKC[k.replace(/ /g, '')] || null; }
-  function skNum(id) { var a = SKI[id]; return a ? skLabel(a) : 'habilidade #' + id; }
+  function skNum(id) { var a = SKI[id]; return a ? skLabel(a) : (Y.caos && Y.caos.skn && Y.caos.skn[id]) || 'habilidade #' + id; }
   var CONS = {}; (Y.consum || []).forEach(function (c) { CONS[c.id] = c; });
 
   function zoneSel() {
@@ -2616,8 +2625,13 @@
     var M = CA.mec[m.mecanica]; if (!M) return 'Mecânica ' + m.mecanica;
     if (m._def) ['skill', 'skillFixa', 'origem'].forEach(function (k) { if (m[k] == null && M[1].indexOf('{' + k + '}') >= 0) m[k] = m._def; });
     var t = (m.elemento || m.item) && M[2] ? M[2] : M[1];
+    var IA = m.chave && CA.ia && CA.ia[m.chave];
     return t.replace(/\{(\w+)\}/g, function (x, k) {
+      if (IA && k === 'item') return IA.i.map(function (id) { return String((Y.itemById[id] || {}).n || '#' + id).replace(/\s*\[\d+\]$/, ''); }).join(' / ');
+      if (IA && k === 'itemAlterado') return IA.t.replace(/\{skill(\d)\}/g, function (y, n) { var id = IA.k[n - 1]; return id ? skNum(id) : y; });
       var v = m[k];
+      if (k === 'arma') return v === 'corpoACorpo' ? 'corpo a corpo' : v === 'distancia' ? 'à distância' : '';
+      if (k === 'alvo') return v === 'alvo' ? 'no alvo' : v === 'voce' || v === 'self' ? 'em você' : '';
       if (/^(skill|origem|skillFixa)$/.test(k) && typeof v === 'number') return skNum(v);
       if (/^(origens|opcoes|skillsDasOpcoes|sombras)$/.test(k) && Array.isArray(v)) return v.map(function (z) { return typeof z === 'number' ? skNum(z) : (z.skill ? skNum(z.skill) + (z.nivel ? ' nv ' + z.nivel : '') : String(z)); }).join(', ');
       if (v != null && typeof v !== 'object') return String(v);
@@ -2629,6 +2643,20 @@
       if (k === 'alvo' || k === 'intervalo' || k === 'golpes' || k === 'tipo' || k === 'arma') return '';
       return '…';
     }).replace(/\s+/g, ' ').trim();
+  }
+  // mecânicas da Ascensão que o motor soma (as demais ficam só como texto)
+  var IA_FX = {
+    // Ying IV do Sumo Sacerdote: "ATQ +7% a mais" com o Martelo de Rossi (as chances de 20% para 35% são de procs, só texto)
+    ROSSI: function (bb, B, add) { add(B, 'atkPct', 7); }
+  };
+  function ascMec(bb, B, add, m, slot) {
+    if (m.mecanica === 21) { // AUTOCAST_NO_ATAQUE_BASICO: chance de lançar uma habilidade a cada ataque básico
+      var sid = AKS[SKI[m.skill]], ss = sid && Y.skills[sid];
+      if (ss && ss.k !== 'b') (B._acBasic = B._acBasic || []).push({ s: ss, lv: Math.min(m.nivel || ss.max, ss.max), ch: (m.porMil || 0) / 1000, melee: m.arma === 'corpoACorpo', src: 'Ascensão ' + ROMAN[slot] });
+    } else if (m.mecanica === 16) { // ITEM_ALTERADO: só vale com o item equipado
+      var IA = CA.ia && CA.ia[m.chave];
+      if (IA && IA_FX[m.chave] && Object.keys(bb.eq || {}).some(function (sl) { return bb.eq[sl] && IA.i.indexOf(bb.eq[sl].id) >= 0; })) IA_FX[m.chave](bb, B, add);
+    }
   }
   function cApply(list, asc, z, B, add) {
     (list || []).forEach(function (ev) {
@@ -2644,7 +2672,7 @@
     if (!bb.caos || !caosOn(bb)) return;
     var z = D.zoneOf(bb), pts = 0;
     Object.keys(bb.caos.n).forEach(function (id) { var n = CN[id]; if (!n) return; if (cCounts(n)) pts++; cApply(n.e, false, z, B, add); });
-    ascTiersFor(bb).forEach(function (t) { cApply(t.e, true, z, B, add); (t.m || []).forEach(function (m) { notes.push({ src: 'Ascensão ' + ROMAN[t.slot], t: mecText(m), on: true }); }); });
+    ascTiersFor(bb).forEach(function (t) { cApply(t.e, true, z, B, add); (t.m || []).forEach(function (m) { ascMec(bb, B, add, m, t.slot); notes.push({ src: 'Ascensão ' + ROMAN[t.slot], t: mecText(m), on: true }); }); });
     B._caosPts = (B._caosPts || 0) + pts;
   });
   // ----- joias da Árvore do Caos (Joias de Yggdrasil e Joia Ying Yang) -----

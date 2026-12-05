@@ -9,6 +9,21 @@ window.YGG = window.YGG || {};
   // ---------- itens (atualização do YggIdle de 25/11/2026) ----------
   var P = {
     // ---------- atualização do YggIdle de 02/12/2026 ----------
+    // Martelo de Rossi (wiki, 04/12/2026): procs de +7/+11 com o refino certo, Taxa crítica +15 e ataque básico em área no +9,
+    // e os efeitos de +13 e +15 que a coleta perdia (vinham depois de "Fontes de obtenção" na página)
+    1280436: { fx: [{ c: null, s: { dmgPhys: 7 } }, { c: null, s: { aspdPct: 5 } },
+      { c: { r: 7, proc: 'Ao realizar ataques físicos' }, t: '3% de chance de conjurar Aspersio nível 5 em você por 5 minutos, gastando 1 Gema Azul da mochila.' },
+      { c: { r: 7, proc: 'Ao realizar ataques físicos' }, t: 'Com a Lágrima de Mimir na mochila, não gasta nada.' },
+      { c: { r: 7, proc: 'Ao realizar ataques físicos' }, t: 'Sem Gema Azul nem Lágrima de Mimir, ou com Aspersio já ativo, nada acontece.' },
+      { c: { r: 9 }, s: { crit: 15 } },
+      { c: { r: 9 }, s: { basicArea: 25, basicChain: 10 } },
+      { c: { r: 9 }, t: 'Os efeitos do martelo também disparam em cada inimigo atingido pela área.' },
+      { c: { r: 9 }, t: 'Reação em cadeia: cada inimigo atingido pela área tem 10% de chance de espalhar o golpe de novo, 5x5 em volta dele, com dano cheio. A cadeia não tem limite de saltos, mas cada inimigo é atingido uma vez só.' },
+      { c: { r: 11, proc: 'Ao realizar ataques físicos' }, t: '10% de chance de mudar a propriedade do alvo para Maldito nível 1 por 5 segundos (vale em chefes).' },
+      { c: { r: 11, proc: 'Ao realizar ataques básicos' }, t: '20% de chance de conjurar Golpe Titânico em você; ele é gasto no próximo golpe físico (ataque básico ou habilidade).' },
+      { c: { r: 13 }, t: 'Alcance do ataque básico de 5 células (continua corpo a corpo).' },
+      { c: { r: 15 }, s: { critDmg: 50 } },
+      { c: { r: 15, proc: 'Ao realizar ataques físicos' }, t: '20% de chance de conjurar Oratio nível 10.' }] },
     // Pente Vermelho: "Taxa de Crítico + 6" vinha só como texto
     5444: { fx: [{ c: null, s: { crit: 6 } }] },
     // Carta Cabra Macho (normal e Selada): agora na Capa; o bônus por refino usa o refino da Capa (até +10)
@@ -104,6 +119,11 @@ window.YGG = window.YGG || {};
   if (CA) {
     CA.mec = CA.mec || {};
     CA.mec[900] = ['TEXTO', '{texto}', ''];
+    // itens alterados pela Ascensão (mecânica 16 ITEM_ALTERADO): ARVORE_CAOS_ITENS_ALTERADOS da interface do jogo (dist-ui, 04/12/2026)
+    // i = itens, k = habilidades citadas no texto ({skill1}, {skill2}...), t = texto
+    // nomes de habilidades citadas pela Árvore do Caos que não estão no catálogo de habilidades do planner
+    CA.skn = { 2012: 'Golpe Titânico' };
+    CA.ia = {"ROSSI":{"i":[1280436],"k":[2012,2046],"t":"ATQ +7% a mais; {skill1} (no +11) e {skill2} (no +15) passam de 20% para 35% de chance"},"COLERA_TIGRE":{"i":[1865],"k":[372,2330],"t":"no +11, o +30% de dano sai de {skill1} e vai para {skill2}"},"KATAR_ROLLING":{"i":[1280604],"k":[2036,2022],"t":"no +15, concede {skill1} nível 5 no lugar de {skill2} nível 2"},"KATAR_CORPO":{"i":[1280604],"k":[],"t":"no +13, dá +40% de dano corpo a corpo no lugar de +10% de dano crítico"},"CREPUSCULO_CRUZADO":{"i":[13034,28704,13035],"k":[2022,406,379],"t":"o conjunto concede {skill1} nível 5 no lugar dos 7% de chance de {skill2} e de {skill3}"},"BASTAO_MAGIA":{"i":[1618],"k":[2206],"t":"no +13, concede {skill1} nível 5 no lugar do nível 1"},"PENITENCIA":{"i":[26161],"k":[79,2040,2038],"t":"no +15, o +7 e o +9 passam a dar +10% de dano de {skill2} e de {skill3} cada (no lugar de +25% de {skill1} e de {skill3})"},"BASTAO_MILAGROSO_VENTO":{"i":[2055],"k":[],"t":"a cada 3 refinos, dá +10% de dano mágico de propriedade Vento no lugar de +20% de Fantasma"},"RIFLE_INVERNO":{"i":[1280623],"k":[],"t":"no +15 ou mais, dá +15% de dano mágico contra todas as raças"},"OLHOS_KIWAWA":{"i":[28242,28240,28241,13146],"k":[],"t":"no +15 ou mais, dá +15% de dano físico contra todas as raças"}};
     (CA.asc || []).forEach(function (F) {
       if (F.k !== 'GYPSY' || !F.l || !F.l.ying) return;
       var Y4 = F.l.ying;

@@ -238,6 +238,17 @@
   };
 
   D.BASIC = { id: 'basic', n: 'Ataque básico', k: 'p', max: 1, m: [100, 0], h: 1, a: 1, r: 'm', sp: [0, 0], c: [0, 0], d: 0, cd: 0, cr: 1, e: '' };
+  // ataque básico da build: em área quando um item dá (ex.: Martelo de Rossi +9: 5x5 = até 25 alvos, com reação em cadeia)
+  D.basicOf = function (R) {
+    var a = (R && R.B && R.B.basicArea) || 0; if (!a) return D.BASIC;
+    return Object.assign({}, D.BASIC, { a: Math.max(1, a), chain: R.B.basicChain || 0 });
+  };
+  // habilidades lançadas sozinhas a cada ataque básico (ex.: Ascensão Ying do Sumo Sacerdote: 10% de Golpe Fulminante nv 10)
+  D.autoBasic = function (R, b, mon, o) {
+    return ((R && R.B && R.B._acBasic) || []).filter(function (x) { return x.s && !(x.melee && R.ranged); }).map(function (x) {
+      return { s: x.s, lv: x.lv, ch: x.ch, src: x.src, st: mon ? D.skillDamage(R, b, x.s, x.lv, mon, o) : null };
+    });
+  };
 
   // dano recebido de um monstro (por golpe) e chance de acerto
   D.mobHit = function (R, b, mon, o) {
@@ -275,7 +286,7 @@
     var rot = (cfg.rot || []).map(function (x) { var s = Y.skills[x.id]; return s ? { s: s, lv: Math.min(x.lv || s.max, s.max), ucd: +x.cd || 0, ready: 0 } : null; }).filter(Boolean);
     var stat = {};
     rot.forEach(function (r) { stat[r.s.id] = D.skillDamage(R, b, r.s, r.lv, mon, cfg); });
-    var basic = D.skillDamage(R, b, D.BASIC, 1, mon, cfg);
+    var bs = D.basicOf(R), basic = D.skillDamage(R, b, bs, 1, mon, cfg), ac = D.autoBasic(R, b, mon, cfg);
     var mh = D.mobHit(R, b, mon, cfg);
     var t = 0, hp = R.hp, sp = R.sp, kills = 0, dmgDealt = 0, dmgTaken = 0, casts = 0, spUsed = 0;
     var perSkill = {}, series = [], healAcc = 0, spAcc = 0, minHp = hp;
@@ -331,14 +342,30 @@
         act = { s: ro.s, lv: ro.lv, st: stat[ro.s.id], cost: cost, ro: ro, tm: D.timing(R, ro.s, ro.lv) };
         break;
       }
-      if (!act) act = { s: D.BASIC, lv: 1, st: basic, cost: 0, tm: { cast: 0, cycle: R.adelay / 1000, acd: 0, cd: 0 } };
+      if (!act) act = { s: bs, lv: 1, st: basic, cost: 0, tm: { cast: 0, cycle: R.adelay / 1000, acd: 0, cd: 0 } };
       var dur = act.tm.cycle;
       var targets = al.slice(0, Math.max(1, Math.min(act.s.a || 1, al.length)));
+      // reação em cadeia: cada inimigo atingido tem chance de espalhar o golpe em outra área igual (cada inimigo só uma vez)
+      if (act.s.chain && targets.length < al.length) {
+        var rest = al.slice(targets.length), fresh = targets.slice();
+        while (rest.length && fresh.length) {
+          var sp2 = 0; fresh.forEach(function () { if (rnd() < act.s.chain / 100) sp2++; });
+          fresh = rest.splice(0, sp2 * act.s.a); targets = targets.concat(fresh);
+        }
+      }
       var tdt = 0;
       targets.forEach(function (m) {
         var d = doHit(act.st, act.s, act.lv, m);
         m.hp -= d; tdt += d; dmgDealt += d;
         if (m.hp <= 0 && m.alive) { m.alive = false; kills++; }
+      });
+      // habilidades automáticas do ataque básico, no alvo principal
+      if (act.s.id === 'basic') ac.forEach(function (x) {
+        if (rnd() >= x.ch) return;
+        var tg = targets[0].alive ? targets[0] : alive()[0]; if (!tg) return;
+        var d2 = doHit(x.st, x.s, x.lv, tg); tg.hp -= d2; dmgDealt += d2;
+        if (tg.hp <= 0 && tg.alive) { tg.alive = false; kills++; }
+        var pa = perSkill['auto:' + x.s.id] || (perSkill['auto:' + x.s.id] = { n: x.s.n + ' (automático)', casts: 0, dmg: 0 }); pa.casts++; pa.dmg += d2;
       });
       if (act.cost) { sp -= act.cost; spUsed += act.cost; }
       if (act.ro) act.ro.ready = Math.max(t + dur + act.tm.cd, t + act.ro.ucd); // recarga de uso definida na rotação

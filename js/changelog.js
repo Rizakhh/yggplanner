@@ -4,6 +4,22 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.2', d: '2026-12-04', t: 'Martelo de Rossi completo, ataque básico em área e Ascensão Ying do Sumo Sacerdote',
+    g: [
+      ['Itens', [
+        'Martelo de Rossi: a Taxa crítica +15 do +9 agora soma, e entraram os efeitos de +13 (alcance de 5 células) e +15 (Dano crítico +50% e 20% de chance de Oratio), que faltavam. Os procs de +7 e +11 passaram a pedir o refino certo.'
+      ]],
+      ['Simulação', [
+        'Ataque básico em área: com o Martelo de Rossi +9, cada ataque básico acerta até 25 monstros (5x5), e a reação em cadeia (10% por inimigo atingido) espalha o golpe para os que ficaram de fora.',
+        'Habilidades lançadas sozinhas a cada ataque básico, como o Golpe Fulminante nível 10 (10%) da Ascensão Ying II do Sumo Sacerdote, entram na tabela de dano e na simulação.'
+      ]],
+      ['Árvore do Caos', [
+        'Os nós de Ascensão que alteram um item (como a Ying IV do Sumo Sacerdote e a Yang IV da Penitência) mostram o texto do jogo no lugar de "…: …".',
+        'Ying IV do Sumo Sacerdote: o ATQ +7% a mais com o Martelo de Rossi soma no cálculo.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.1', d: '2026-12-04', t: 'Descrições e efeitos de cartas e equipamentos pelo cliente do jogo',
     g: [
       ['Itens', [
