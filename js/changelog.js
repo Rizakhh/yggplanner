@@ -4,6 +4,17 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.1', d: '2026-12-04', t: 'Descrições e efeitos de cartas e equipamentos pelo cliente do jogo',
+    g: [
+      ['Itens', [
+        'Cerca de 480 cartas e equipamentos que apareciam sem descrição agora mostram o texto do jogo, lido das tabelas atuais do cliente.',
+        '78 cartas que não tinham efeito nenhum (ex.: Entweihen Crothen, Bakonawa, Bangungot e as cartas Espaciais) agora somam seus bônus na build. Outras 101 cartas ganharam os bônus que faltavam, como linhas com vários bônus ("ATQ +20. HP Máx. -1%.") e conjuntos que a wiki não trazia.',
+        'As 21 cartas da wiki com nome em inglês (Ice Gangu Card e outras) agora têm nome, descrição e efeitos em português.',
+        'Restam 27 cartas sem efeito numérico porque o efeito delas não é um bônus de atributo (propriedade da armadura, chance de status, detectar monstros escondidos etc.). A descrição delas aparece normalmente.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.0', d: '2026-12-04', t: 'Página Árvores, metas da build e janela de habilidades como no jogo',
     g: [
       ['Árvores', [
