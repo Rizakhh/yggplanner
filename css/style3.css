@@ -634,5 +634,7 @@ select.offpool option.offpool{color:#b98cf0}
 .tmap .tn.av circle,.tmap .tn.av rect{opacity:1;stroke-dasharray:2 2}
 .tmap .tn.on circle,.tmap .tn.on rect,.tmap .tn.root circle{fill:var(--c);opacity:1;filter:drop-shadow(0 0 4px var(--c))}
 .tmap .tn:hover circle,.tmap .tn:hover rect{opacity:1;stroke-width:2.6}
+.ftabs .fchip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid var(--fc);border-radius:6px;color:var(--fc);background:color-mix(in srgb,var(--fc) 12%,transparent);cursor:help}
+.tmap .tdeco{font-size:22px;font-weight:700;text-anchor:middle;pointer-events:none;opacity:.9}
 .tmap .tlab{font-size:8px;fill:var(--cream);text-anchor:middle;pointer-events:none;opacity:.85}
 @media(max-width:700px){.tmap{height:60vh}.treespage{padding:10px}}

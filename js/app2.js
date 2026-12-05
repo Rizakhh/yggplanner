@@ -2418,7 +2418,7 @@
   [['cura', 'AL_HEAL'], ['perfeicao de arma', 'BS_WEAPONPERFECT'], ['esferas dagua', 'WZ_WATERBALL'], ['esferas d agua', 'WZ_WATERBALL']].forEach(function (x) { if (!SKN[x[0]]) SKN[x[0]] = x[1]; });
   var SKC = {}; Object.keys(SKN).forEach(function (k) { var c = k.replace(/ /g, ''); if (!SKC[c]) SKC[c] = SKN[k]; });
   function skFind(s) { var k = nrm(s); return SKN[k] || SKC[k.replace(/ /g, '')] || null; }
-  function skNum(id) { var a = SKI[id]; return a ? skLabel(a) : (Y.caos && Y.caos.skn && Y.caos.skn[id]) || 'habilidade #' + id; }
+  function skNum(id) { var a = SKI[id] || (Y.skid || {})[id]; return a ? skLabel(a) : 'habilidade #' + id; }
   var CONS = {}; (Y.consum || []).forEach(function (c) { CONS[c.id] = c; });
 
   function zoneSel() {
@@ -2616,33 +2616,58 @@
     Object.keys(bb.caos.n).forEach(function (id) { var n = CN[id]; if (n && n.t === 'ascensao' && n.s) { var t = (F.l[bb.caos.side] || [])[n.s - 1]; if (t) out.push({ slot: n.s, e: t.e, m: t.m, a: t.a }); } });
     return out.sort(function (a, c) { return a.slot - c.slot; });
   }
-  // mecânicas que citam "a habilidade" sem dizer qual usam a habilidade principal daquele lado da Ascensão
-  CA.asc.forEach(function (F) { Object.keys(F.l).forEach(function (sd) {
-    var main = null; F.l[sd].forEach(function (t) { (t.m || []).forEach(function (m) { if (!main && typeof m.skill === 'number') main = m.skill; }); });
-    F.l[sd].forEach(function (t) { (t.m || []).forEach(function (m) { if (main) m._def = main; }); });
-  }); });
+  // Ascensão atual e textos das mecânicas lidos da interface do jogo (data/arvores.js): substituem os de caos.js
+  var CX = Y.caosX || null, CXM = (CX && CX.mec) || {};
+  if (CX) {
+    CA.asc = CX.asc; CA.ia = CX.ia;
+    Object.keys(CXM).forEach(function (id) { CA.mec[id] = [(CA.mec[id] || [])[0] || '', CXM[id].t, CXM[id].tCEI || '']; });
+  }
+  var ELN = { ELE_NEUTRAL: 'Neutro', ELE_WATER: 'Água', ELE_EARTH: 'Terra', ELE_FIRE: 'Fogo', ELE_WIND: 'Vento', ELE_POISON: 'Veneno', ELE_HOLY: 'Sagrado', ELE_DARK: 'Sombrio', ELE_GHOST: 'Fantasma', ELE_UNDEAD: 'Maldito' };
+  function cxEle(v) { return v == null || !CX ? '' : ELN[CX.ele[v]] || ''; }
+  function cxList(a, tipo) { a = a.filter(Boolean); try { return new Intl.ListFormat('pt-BR', { style: 'long', type: tipo }).format(a); } catch (e) { return a.join(tipo === 'disjunction' ? ' ou ' : ' e '); } }
+  function cxItem(id) { if (CX && CX.itn && CX.itn[id]) return CX.itn[id]; var it = Y.itemById[id] || (Y.consum || []).filter(function (c) { return c.id === id; })[0]; return it ? String(it.n).replace(/\s*\[\d+\]$/, '') : 'item ' + id; }
+  // nome do estado (SC_X): a habilidade de mesmo nome no cliente (SC_GIANTGROWTH → RK_GIANTGROWTH)
+  function cxStatus(sc) {
+    var x = String(sc || '').replace(/^SC_/, ''), skn = Y.skn || {};
+    if (skn[x]) return skn[x];
+    var k = Object.keys(skn).filter(function (k2) { return k2.slice(-x.length - 1) === '_' + x; })[0];
+    return k ? skn[k] : x.toLowerCase().replace(/_/g, ' ');
+  }
+  function cxSeg(ms) { return fmt((ms || 0) / 1000, 1); }
+  function cxDur(ms) { var mi = (ms || 0) >= 60000, v = (ms || 0) / (mi ? 60000 : 1000); return fmt(v, 1) + ' ' + (mi ? (v === 1 ? 'minuto' : 'minutos') : (v === 1 ? 'segundo' : 'segundos')); }
+  // mesmo algoritmo do jogo (textoDaMecanica): um valor por marcador; o que a mecânica não traz fica vazio
   function mecText(m) {
-    var M = CA.mec[m.mecanica]; if (!M) return 'Mecânica ' + m.mecanica;
-    if (m._def) ['skill', 'skillFixa', 'origem'].forEach(function (k) { if (m[k] == null && M[1].indexOf('{' + k + '}') >= 0) m[k] = m._def; });
-    var t = (m.elemento || m.item) && M[2] ? M[2] : M[1];
-    var IA = m.chave && CA.ia && CA.ia[m.chave];
-    return t.replace(/\{(\w+)\}/g, function (x, k) {
-      if (IA && k === 'item') return IA.i.map(function (id) { return String((Y.itemById[id] || {}).n || '#' + id).replace(/\s*\[\d+\]$/, ''); }).join(' / ');
-      if (IA && k === 'itemAlterado') return IA.t.replace(/\{skill(\d)\}/g, function (y, n) { var id = IA.k[n - 1]; return id ? skNum(id) : y; });
-      var v = m[k];
-      if (k === 'arma') return v === 'corpoACorpo' ? 'corpo a corpo' : v === 'distancia' ? 'à distância' : '';
-      if (k === 'alvo') return v === 'alvo' ? 'no alvo' : v === 'voce' || v === 'self' ? 'em você' : '';
-      if (/^(skill|origem|skillFixa)$/.test(k) && typeof v === 'number') return skNum(v);
-      if (/^(origens|opcoes|skillsDasOpcoes|sombras)$/.test(k) && Array.isArray(v)) return v.map(function (z) { return typeof z === 'number' ? skNum(z) : (z.skill ? skNum(z.skill) + (z.nivel ? ' nv ' + z.nivel : '') : String(z)); }).join(', ');
-      if (v != null && typeof v !== 'object') return String(v);
-      if (k === 'segundos' && m.ms) return fmt(m.ms / 1000, 1);
-      if ((k === 'chance' || k === 'pct') && m.porMil != null) return fmt(m.porMil / 10, 1);
-      if (k === 'duracao' && m.ms) return fmt(m.ms / 60000) + ' min';
-      if (k === 'status' && m.status) return m.status.replace(/^SC_/, '');
-      if (k === 'runa' && m.runa) return 'runa #' + m.runa;
-      if (k === 'alvo' || k === 'intervalo' || k === 'golpes' || k === 'tipo' || k === 'arma') return '';
-      return '…';
-    }).replace(/\s+/g, ' ').trim();
+    if (m.mecanica === 900) return m.texto || '';
+    var X = CXM[m.mecanica];
+    if (!X) { var M = CA.mec[m.mecanica]; if (!M) return 'Mecânica ' + m.mecanica; X = { t: M[1], tCEI: M[2] }; }
+    var TM = (CX && CX.termos) || {}, termo = function (g, k) { return k != null && TM[g] ? TM[g][k] || '' : ''; };
+    var fill = function (t, v) { return String(t).replace(/\{(\w+)\}/g, function (x, k) { return v[k] != null ? v[k] : x; }); };
+    var IA = CA.ia && CA.ia[m.chave];
+    var V = {
+      skill: m.skill != null ? skNum(m.skill) : '', origem: m.origem != null ? skNum(m.origem) : '',
+      sombras: cxList((m.sombras || []).map(skNum), 'conjunction'),
+      status: m.status != null ? cxStatus(m.status) : '', requer: m.requer != null ? cxStatus(m.requer) : '',
+      nivel: fmt(m.nivel || 0, 1), segundos: cxSeg(m.ms), duracao: cxDur(m.ms), runa: m.runa != null ? cxItem(m.runa) : '',
+      pct: fmt(m.pct || 0, 1), chance: fmt((m.porMil || 0) / 10, 1),
+      item: m.item != null ? cxItem(m.item) : cxList(((IA && IA.i) || []).map(cxItem), 'disjunction'),
+      itemAlterado: IA ? fill(IA.t, (IA.k || []).reduce(function (o, id, i) { o['skill' + (i + 1)] = skNum(id); return o; }, {})) : '',
+      origens: cxList((m.origens || []).map(skNum), 'disjunction'), tipo: termo('tipo', m.tipo),
+      opcoes: cxList((m.opcoes || []).map(function (o) { return fill(o.nivel === 0 ? TM.opcaoAprendida || '{skill} no nível aprendido' : o.ouAprendido ? TM.opcaoOuAprendida || '{skill} nível {nivel}' : TM.opcao || '{skill} nível {nivel}', { skill: skNum(o.skill), nivel: fmt(o.nivel, 1) }); }), 'disjunction'),
+      skillsDasOpcoes: cxList((m.opcoes || []).map(function (o) { return skNum(o.skill); }), 'disjunction'),
+      alvo: termo('alvo', m.alvo), arma: termo('arma', m.arma), elemento: cxEle(m.elemento),
+      skillFixa: X.sf != null ? skNum(X.sf) : '', itemFixo: X['if'] != null ? cxItem(X['if']) : '', elementoFixo: cxEle(X.ef), homunculo: X.ho || '',
+      pontos: fmt(m.pontos || 0, 1), area: fmt(m.area || 0, 1),
+      golpes: m.golpes != null ? fill(TM.golpes || ', {golpes} golpes', { golpes: fmt(m.golpes, 1) }) : '',
+      fixa: cxSeg(m.fixaMs), variavel: cxSeg(m.variavelMs), qtd: fmt(m.qtd || 0, 1), pctGasto: fmt(m.pctGasto || 0, 1), teto: fmt(m.teto || 0, 1),
+      pctDano: fmt(m.pctDano || 0, 1), nivelHomunculo: fmt(m.nivelHomunculo || 0, 1), golpesPorSeg: fmt(m.golpesPorSeg || 0, 1),
+      intervalo: m.intervaloMs != null ? fill(TM.intervalo || ', no máximo 1 sorteio a cada {intervalo} s', { intervalo: cxSeg(m.intervaloMs) }) : '',
+      comprimento: fmt(m.comprimento || 0, 1), armaItem: m.armaItem != null ? cxItem(m.armaItem) : '',
+      invocado: m.invocado != null ? ((Y.monById || {})[m.invocado] || { n: 'monstro ' + m.invocado }).n : ''
+    };
+    var t = m.comprimento != null && m.armaItem == null && X.tFL ? X.tFL : m.comprimento != null && X.tF ? X.tF
+      : m.elemento != null && m.item != null && X.tCEI ? X.tCEI : m.elemento != null && X.tCE ? X.tCE
+      : m.requer == null ? X.t : X.tCR || X.t + ((CX && CX.req) || ', só durante o efeito de {requer}');
+    return fill(t, V).replace(/\s+/g, ' ').replace(/\s+([,.:;])/g, '$1').trim();
   }
   // mecânicas da Ascensão que o motor soma (as demais ficam só como texto)
   var IA_FX = {
@@ -2892,9 +2917,9 @@
     var cS = h('div', { class: 'card' }, [h('h3', null, ['Bônus somados'])]);
     if (!order.length) cS.appendChild(h('div', { class: 'mut' }, ['Nenhum nó comprado.']));
     order.sort(function (a, c2) { return a - c2; }).forEach(function (id) {
-      var ef = CA.ef[id] || ['?', 'pct', '#' + id], u = ef[1] === 'pct' ? '%' : ef[1] === 'ms' ? ' ms' : ef[1] === 'permil' ? '‰' : '';
-      var neg = /^(REDUCAO|CUSTO_SP)/.test(ef[0]) && ef[0] !== 'REDUCAO_POS_CONJURACAO' && ef[0] !== 'REDUCAO_CONJURACAO' ? '−' : (ef[0] === 'REDUCAO_CONJURACAO' || ef[0] === 'REDUCAO_POS_CONJURACAO' ? '−' : '+');
-      cS.appendChild(h('div', { class: 'kv' + ((CMAP[id] && !CSHOW[id]) || id === 29 || id === 30 ? ' calc' : '') }, [h('span', null, [ef[2]]), h('b', null, [(ef[1] === 'flag' ? '✓' : neg + fmt(sum[id], 1) + u)])]));
+      var ef = CA.ef[id] || ['?', 'pct', 'efeito ' + id], u = ef[1] === 'pct' ? '%' : ef[1] === 'ms' ? ' s' : ef[1] === 'permil' ? '‰' : '';
+      var neg = CMAP[id] && CMAP[id][1] < 0 ? '−' : /^(REDUCAO|CUSTO_SP)/.test(ef[0]) && ef[0] !== 'REDUCAO_POS_CONJURACAO' && ef[0] !== 'REDUCAO_CONJURACAO' ? '−' : (ef[0] === 'REDUCAO_CONJURACAO' || ef[0] === 'REDUCAO_POS_CONJURACAO' ? '−' : '+');
+      cS.appendChild(h('div', { class: 'kv' + ((CMAP[id] && !CSHOW[id]) || id === 29 || id === 30 ? ' calc' : '') }, [h('span', null, [ef[2]]), h('b', null, [(ef[1] === 'flag' ? '✓' : neg + fmt(ef[1] === 'ms' ? sum[id] / 1000 : sum[id], ef[1] === 'ms' ? 2 : 1) + u)])]));
     });
     cS.appendChild(h('div', { class: 'tip' }, ['Em dourado: entra no cálculo do planner. Os demais aparecem só como resumo (drop, EXP, regeneração, resistências a status…).']));
     cols.appendChild(cS);
@@ -2904,7 +2929,7 @@
       var box = h('div', { class: 'ascside' + (b.caos.side === sd ? ' on' : '') }, [h('b', null, [sd === 'yang' ? '☀ Yang' : '☾ Ying'])]);
       (F.l[sd] || []).forEach(function (tt, i) {
         var node = CA.nodes.filter(function (n) { return n.t === 'ascensao' && n.s === i + 1; })[0], got = node && cHas(node.i) && b.caos.side === sd;
-        var txt = (tt.e || []).map(function (ev) { var ef = CA.ef[ev[0]] || ['', '', '#']; return (CMAP[ev[0]] && CMAP[ev[0]][1] < 0 ? '-' : '+') + ev[1] + (ef[1] === 'pct' ? '%' : '') + ' ' + ef[2]; }).concat((tt.m || []).map(mecText));
+        var txt = (tt.e || []).map(cEfTxt).concat((tt.m || []).map(mecText));
         box.appendChild(h('div', { class: 'asct' + (got ? ' got' : '') }, [h('i', null, [ROMAN[i + 1]]), h('span', null, [txt.join('; ') || '—'])]));
       });
       cA.appendChild(box);
@@ -2914,11 +2939,18 @@
     t.appendChild(cols);
     t.appendChild(cjCard());
   }
+  // efeito da Ascensão em texto ("-0,5 s Conjuração fixa", "+30% Dano à distância")
+  function cEfTxt(ev) {
+    var ef = CA.ef[ev[0]] || ['', '', 'efeito ' + ev[0]], neg = CMAP[ev[0]] && CMAP[ev[0]][1] < 0, v = ev[1];
+    if (ef[1] === 'flag') return ef[2];
+    var val = ef[1] === 'ms' ? fmt(v / 1000, 2) + ' s' : fmt(v, 1) + (ef[1] === 'pct' ? '%' : ef[1] === 'permil' ? '‰' : '');
+    return (neg ? '-' : '+') + val + ' ' + ef[2];
+  }
   function cTip(n) {
     var w = cWhy(n), got = cHas(n.i);
     var kids = [h('div', { class: 'ith' }, [h('span', { class: 'cdot', style: 'background:' + (VCOL[n.v] || '#ccc') }), h('span', null, [h('b', null, [n.n]), h('small', null, [(CTN[n.t] || n.t) + ' · ' + (VNAME[n.v] || n.v) + ' · profundidade ' + n.p])])])];
     if (n.d) kids.push(h('div', { class: 'tdesc' }, n.d.split(/;\s*/).map(function (x) { return h('div', null, [x]); })));
-    if (n.t === 'ascensao') { var F = ascFor(b), tt = F && (F.l[b.caos.side] || [])[n.s - 1]; if (tt) kids.push(h('div', { class: 'tnote' }, [h('b', null, [F.n + ' · ' + (b.caos.side === 'yang' ? 'Yang' : 'Ying')])].concat((tt.e || []).map(function (ev) { var ef = CA.ef[ev[0]] || ['', '', '']; return h('div', null, [(CMAP[ev[0]] && CMAP[ev[0]][1] < 0 ? '-' : '+') + ev[1] + (ef[1] === 'pct' ? '%' : '') + ' ' + ef[2]]); })).concat((tt.m || []).map(function (m) { return h('div', null, [mecText(m)]); })))); }
+    if (n.t === 'ascensao') { var F = ascFor(b), tt = F && (F.l[b.caos.side] || [])[n.s - 1]; if (tt) kids.push(h('div', { class: 'tnote' }, [h('b', null, [F.n + ' · ' + (b.caos.side === 'yang' ? 'Yang' : 'Ying')])].concat((tt.e || []).map(function (ev) { return h('div', null, [cEfTxt(ev)]); })).concat((tt.m || []).map(function (m) { return h('div', null, [mecText(m)]); })))); }
     var cost = [];
     if (n.z) cost.push(fmt(n.z) + ' zeny');
     if (n.t === 'ascensao') cost.push('10.000.000 de Caos');
@@ -3364,6 +3396,7 @@
     var V = tView[key], svg = S('svg', { class: 'tmap', viewBox: [V.x, V.y, V.w, V.h].join(' ') });
     function setVB() { svg.setAttribute('viewBox', [V.x, V.y, V.w, V.h].join(' ')); }
     var gE = S('g'), gN = S('g'); svg.appendChild(gE); svg.appendChild(gN);
+    (st.decos || []).forEach(function (d) { var tx = S('text', { x: d.x, y: d.y, class: 'tdeco', style: 'fill:' + (d.c || '') }); tx.textContent = d.t; gE.appendChild(tx); });
     edges.forEach(function (ed) {
       var a = st.byId[ed[0]], z = st.byId[ed[1]]; if (!a || !z) return;
       var sa = st.state(a), sz = st.state(z), on = (sa === 'on' || sa === 'root') && (sz === 'on' || sz === 'root');
@@ -3405,24 +3438,38 @@
   function tipBox(n, extra) { return h('div', null, [h('b', null, [n.n]), h('div', null, [n.d])].concat(extra || [])); }
 
   // ----- editores (Freya e Marabô) sobre uma lista de ids; onChange recebe a lista nova -----
+  // as três bênçãos lado a lado num mapa só (no jogo cada uma tem a origem no próprio centro)
+  var FRU = null, FRBOX = null, FRDECO = [];
+  function frUnified() {
+    if (FRU) return;
+    FRU = {}; FRDECO = []; var x0 = 0, GAP = 90, top = 1e9, bot = -1e9;
+    FR.trees.forEach(function (tr) {
+      var bx = FR.boxes[tr.k] || { x: -400, y: -400, w: 800, h: 800 }, dx = x0 - bx.x;
+      (FRT[tr.k] || []).forEach(function (n) { FRU[n.i] = Object.assign({}, n, { x: n.x + dx, y: n.y }); });
+      top = Math.min(top, bx.y); bot = Math.max(bot, bx.y + bx.h);
+      FRDECO.push({ x: x0 + bx.w / 2, k: tr.k, n: tr.n, cor: tr.cor });
+      x0 += bx.w + GAP;
+    });
+    FRDECO.forEach(function (d) { d.y = top - 26; });
+    FRBOX = { x: 0, y: top - 50, w: x0 - GAP, h: bot - top + 50 };
+  }
   function freyaEditor(ids, onChange) {
-    var U = setOf(ids), wrap = h('div');
-    var tk = ACC.ft && FRT[ACC.ft] ? ACC.ft : (FR.trees[0] || {}).k, cost = frCost(ids);
+    frUnified();
+    var U = setOf(ids), wrap = h('div'), cost = frCost(ids), TC = {};
+    FR.trees.forEach(function (tr) { TC[tr.k] = tr; });
     wrap.appendChild(h('div', { class: 'seg2 ftabs' }, FR.trees.map(function (tr) {
       var n = cost.cnt[tr.k] || 0;
-      return h('button', { class: tk === tr.k ? 'on' : '', style: '--fc:' + tr.cor, on: { click: function () { ACC.ft = tr.k; acctSave(); drawTreesPage(); } } }, [tr.n, h('small', null, [' ' + n + '/' + (FR.perTree[tr.k] || 0)])]);
+      return h('span', { class: 'fchip', style: '--fc:' + tr.cor, title: tr.lore || '' }, [tr.n, h('small', null, [' ' + n + '/' + (FR.perTree[tr.k] || 0)])]);
     })));
-    var tr = FR.trees.filter(function (x) { return x.k === tk; })[0] || {};
-    wrap.appendChild(h('div', { class: 'tip' }, [h('i', null, [tr.lore || '']), ' · Clique num nó para marcar (um nó bloqueado traz o caminho mais curto junto) · clique num marcado para desmarcar (o que ficar solto sai junto) · roda do mouse: zoom · arrastar: mover.']));
-    var nodes = FRT[tk] || [], box = FR.boxes[tk] || { x: -400, y: -400, w: 800, h: 800 };
-    var inT = {}; nodes.forEach(function (n) { inT[n.i] = 1; });
-    var edges = (FR.edges || []).filter(function (e) { return inT[e[0]] && inT[e[1]]; });
+    wrap.appendChild(h('div', { class: 'tip' }, ['As três bênçãos ficam no mesmo mapa; passe o mouse no nome de cada uma para ler a história. Clique num nó para marcar (um nó bloqueado traz o caminho mais curto junto) · clique num marcado para desmarcar (o que ficar solto sai junto) · roda do mouse: zoom · arrastar: mover.']));
+    var nodes = FR.nodes.map(function (n) { return FRU[n.i]; });
     var SZ = { pequeno: 7, notavel: 12, grande: 15, centro: 20 };
-    wrap.appendChild(treeMap('fr-' + tk, nodes, edges, box, {
-      byId: FRN, size: function (n) { return SZ[n.nv] || 7; }, color: function () { return tr.cor || '#e8c477'; }, shape: function (n) { return n.j && n.nv === 'notavel' ? 'd' : 'c'; },
+    wrap.appendChild(treeMap('fr-all', nodes, FR.edges || [], FRBOX, {
+      byId: FRU, size: function (n) { return SZ[n.nv] || 7; }, color: function (n) { return (TC[n.a] || {}).cor || '#e8c477'; }, shape: function (n) { return n.j && n.nv === 'notavel' ? 'd' : 'c'; },
+      decos: FRDECO.map(function (d) { return { x: d.x, y: d.y, t: d.n + ' · ' + (cost.cnt[d.k] || 0) + '/' + (FR.perTree[d.k] || 0), c: d.cor }; }),
       label: function (n) { return n.u ? '+18/+19' : FRE[n.e] === 'teto' ? '+' + n.v : ''; },
       state: function (n) { return U[n.i] ? 'on' : frBlocked(n, U) ? 'off' : 'av'; },
-      tip: function (n) { var bl = !U[n.i] && frBlocked(n, U); return tipBox(n, [bl ? h('div', { class: 'warn tip' }, [bl]) : null, h('div', { class: 'tip', style: 'opacity:.7' }, [U[n.i] ? 'Clique para desmarcar' : bl ? 'Clique para marcar o caminho até aqui' : 'Clique para marcar'])]); },
+      tip: function (n) { var bl = !U[n.i] && frBlocked(n, U); return tipBox(n, [h('div', { class: 'tip', style: 'color:' + ((TC[n.a] || {}).cor || '') }, [(TC[n.a] || {}).n || '']), bl ? h('div', { class: 'warn tip' }, [bl]) : null, h('div', { class: 'tip', style: 'opacity:.7' }, [U[n.i] ? 'Clique para desmarcar' : bl ? 'Clique para marcar o caminho até aqui' : 'Clique para marcar'])]); },
       click: function (n) {
         if (U[n.i]) { delete U[n.i]; var before = Object.keys(U).length; frPrune(U); var rm = before - Object.keys(U).length; onChange(idsOf(U)); if (rm) toast(rm + ' nó(s) soltos desmarcados junto'); return; }
         var bl = frBlocked(n, U);

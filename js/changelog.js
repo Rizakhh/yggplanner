@@ -4,6 +4,19 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.3', d: '2026-12-05', t: 'Bênçãos de Freya numa página só e textos da Ascensão corrigidos',
+    g: [
+      ['Árvores', [
+        'As Bênçãos da Manipulação, do Poder e da Fartura agora ficam juntas numa página só das Bênçãos de Freya, lado a lado no mesmo mapa, com o nome e a contagem de cada uma.'
+      ]],
+      ['Árvore do Caos', [
+        'A Ascensão de todas as classes agora vem da versão atual do jogo: 19 níveis tinham mudado (Lorde, Sumo Sacerdote, Arquimago, Atirador de Elite, Paladino, Professor, Desordeiro, Menestrel, Cigana, Justiceiro e Ninja, entre outros).',
+        'Os textos da Ascensão são montados como no jogo. Habilidades sem nome viraram nomes ("habilidade #5072" agora é Vituperatum; também Chakra do Vigor, Sombras da Superaprendiz, Conhecimento do Tempo, Kage Bunshin no Jutsu e Contrato das Sombras). "Ao usar …magia" agora é "Ao usar uma magia de dano". A área de Luz Divina mostra "5x5, 5 golpes" (antes "5x55"). Elementos, itens e runas aparecem pelo nome. A habilidade citada em textos como os do Punho Arcano e do Kage Bunshin agora é a certa.',
+        'A redução de conjuração fixa da Ascensão aparece em segundos ("-0,5 s Conjuração fixa", antes "+500"), e "Imune a ser empurrado" não mostra mais "+1".'
+      ]]
+    ]
+  },
+  {
     v: '0.3.2', d: '2026-12-04', t: 'Martelo de Rossi completo, ataque básico em área e Ascensão Ying do Sumo Sacerdote',
     g: [
       ['Itens', [

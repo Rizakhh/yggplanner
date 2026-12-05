@@ -119,18 +119,6 @@ window.YGG = window.YGG || {};
   if (CA) {
     CA.mec = CA.mec || {};
     CA.mec[900] = ['TEXTO', '{texto}', ''];
-    // itens alterados pela Ascensão (mecânica 16 ITEM_ALTERADO): ARVORE_CAOS_ITENS_ALTERADOS da interface do jogo (dist-ui, 04/12/2026)
-    // i = itens, k = habilidades citadas no texto ({skill1}, {skill2}...), t = texto
-    // nomes de habilidades citadas pela Árvore do Caos que não estão no catálogo de habilidades do planner
-    CA.skn = { 2012: 'Golpe Titânico' };
-    CA.ia = {"ROSSI":{"i":[1280436],"k":[2012,2046],"t":"ATQ +7% a mais; {skill1} (no +11) e {skill2} (no +15) passam de 20% para 35% de chance"},"COLERA_TIGRE":{"i":[1865],"k":[372,2330],"t":"no +11, o +30% de dano sai de {skill1} e vai para {skill2}"},"KATAR_ROLLING":{"i":[1280604],"k":[2036,2022],"t":"no +15, concede {skill1} nível 5 no lugar de {skill2} nível 2"},"KATAR_CORPO":{"i":[1280604],"k":[],"t":"no +13, dá +40% de dano corpo a corpo no lugar de +10% de dano crítico"},"CREPUSCULO_CRUZADO":{"i":[13034,28704,13035],"k":[2022,406,379],"t":"o conjunto concede {skill1} nível 5 no lugar dos 7% de chance de {skill2} e de {skill3}"},"BASTAO_MAGIA":{"i":[1618],"k":[2206],"t":"no +13, concede {skill1} nível 5 no lugar do nível 1"},"PENITENCIA":{"i":[26161],"k":[79,2040,2038],"t":"no +15, o +7 e o +9 passam a dar +10% de dano de {skill2} e de {skill3} cada (no lugar de +25% de {skill1} e de {skill3})"},"BASTAO_MILAGROSO_VENTO":{"i":[2055],"k":[],"t":"a cada 3 refinos, dá +10% de dano mágico de propriedade Vento no lugar de +20% de Fantasma"},"RIFLE_INVERNO":{"i":[1280623],"k":[],"t":"no +15 ou mais, dá +15% de dano mágico contra todas as raças"},"OLHOS_KIWAWA":{"i":[28242,28240,28241,13146],"k":[],"t":"no +15 ou mais, dá +15% de dano físico contra todas as raças"}};
-    (CA.asc || []).forEach(function (F) {
-      if (F.k !== 'GYPSY' || !F.l || !F.l.ying) return;
-      var Y4 = F.l.ying;
-      Y4[0] = { e: [], m: [{ mecanica: 1, skill: 2412, nivel: 10 }], a: 0 };
-      Y4[1] = { e: [[39, 15]], m: [{ mecanica: 1, skill: 2350, nivel: 5 }], a: 0 };
-      Y4[2] = { e: [], m: [{ mecanica: 900, texto: 'Ao usar habilidades mágicas: 5% de chance de lançar Destino nas Cartas no nível 3 ou no nível aprendido (vale o maior). Por essa via, Sono e Incêndio também funcionam em chefes' }], a: 0 };
-      Y4[3] = { e: [[18, 15], [41, 10]], m: [], a: 0 };
-    });
+    // Ascensão, itens alterados (mecânica 16) e textos das mecânicas: vêm da interface do jogo em data/arvores.js (YGG.caosX)
   }
 })(window.YGG);
