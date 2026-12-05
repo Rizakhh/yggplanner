@@ -62,10 +62,13 @@
     return STATP[lv - 1] + (cls && !isHigh(cls) ? 0 : 52);
   }
   // custo para ir de v para v+1 (renewal): até 99 = (v-1)/10 + 2; de 100 em diante = 16 + 4 a cada 5 pontos acima de 100
-  function statCost(v) { return v < 100 ? Math.floor((v - 1) / 10) + 2 : 16 + 4 * Math.floor((v - 100) / 5); }
-  function statSpent(stats) {
-    var t = 0;
-    ST.forEach(function (k) { for (var v = 1; v < stats[k]; v++) t += statCost(v); });
+  // atributos vão até 130; de 120 em diante o jogo cobra entre 32 e 36 pontos por ponto (estimativa: o valor exato não é publicado)
+  var STAT_MAX = 130, STAT_EST = 120, STAT_EST_MIN = 32, STAT_EST_MAX = 36;
+  function statCost(v) { return v >= STAT_EST ? STAT_EST_MIN : v < 100 ? Math.floor((v - 1) / 10) + 2 : 16 + 4 * Math.floor((v - 100) / 5); }
+  function statCostMax(v) { return v >= STAT_EST ? STAT_EST_MAX : statCost(v); }
+  function statSpent(stats, max) {
+    var t = 0, f = max ? statCostMax : statCost;
+    ST.forEach(function (k) { for (var v = 1; v < stats[k]; v++) t += f(v); });
     return t;
   }
   function traitPointsTotal(lv) { return Math.max(0, (lv - 100) * 3 + 3); }
@@ -416,6 +419,7 @@
     // pontos
     R.ptsTotal = statPointsTotal(lv, b.cls) + (b.bonusPts || 0);
     R.ptsUsed = statSpent(b.stats);
+    R.ptsUsedMax = statSpent(b.stats, true);
     R.traitTotal = (cl.tier >= 3 ? traitPointsTotal(lv) : traitPointsTotal(lv)) + (b.bonusTraitPts || 0);
     R.traitUsed = TR.reduce(function (s, k) { return s + (b.traits[k] || 0); }, 0);
     return R;
@@ -423,7 +427,7 @@
 
   Y.E = {
     ST: ST, TR: TR, SLOTS: SLOTS, SLOT_NAMES: SLOT_NAMES, SLOT_TYPE: SLOT_TYPE, CARD_TYPE: CARD_TYPE, GEM_SLOTS: GEM_SLOTS, SIZEFIX: SIZEFIX, RANGED: RANGED,
-    newBuild: newBuild, newEq: newEq, compute: compute, gather: gather, statPointsTotal: statPointsTotal, isHigh: isHigh, EXPANDED: EXPANDED, statCost: statCost, statSpent: statSpent,
+    newBuild: newBuild, newEq: newEq, compute: compute, gather: gather, statPointsTotal: statPointsTotal, isHigh: isHigh, EXPANDED: EXPANDED, statCost: statCost, statCostMax: statCostMax, statSpent: statSpent, STAT_MAX: STAT_MAX, STAT_EST: STAT_EST,
     SHADOW: SHADOW, VISUAL: VISUAL, EXTRA_SLOT: EXTRA_SLOT, jlRarity: jlRarity,
     lineRange: lineRange, resolveKey: resolveKey, BT: BT, norm: norm, hooks: HOOKS, condMult: condMult, gemFx: gemFx, canEnch: canEnch, cardFits: cardFits, itemFits: itemFits,
     dualRule: dualRule, leftOk: leftOk, isLeftWeapon: isLeftWeapon, cardSlot: cardSlot

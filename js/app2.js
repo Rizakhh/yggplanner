@@ -132,6 +132,8 @@
     o.tree = o.tree || {}; o.guides = o.guides || {}; o.sex = o.sex === 'f' ? 'f' : 'm';
     o.caos = Object.assign({ n: {}, side: 'yang', fury: 0 }, o.caos || {}); o.caos.n = o.caos.n || {}; o.caos.jw = o.caos.jw || [];
     o.cons = o.cons || []; o.xsk = o.xsk || {}; o.pet = +o.pet || 0;
+    o.goals = Array.isArray(o.goals) ? o.goals.filter(function (g) { return g && g.t && E.BT[g.t]; }) : [];
+    o.freya = Array.isArray(o.freya) ? o.freya : []; o.marabo = Array.isArray(o.marabo) ? o.marabo : [];
     o.stage = o.stage === 0 || o.stage === 1 ? o.stage : 2; o.stages = o.stages && typeof o.stages === 'object' && !Array.isArray(o.stages) ? o.stages : {}; o.stages[o.stage] = null;
     if (!o.opt.zone2) o.opt.zone2 = o.opt.traits ? 'sombrio' : 'normal';
     o.opt.traits = o.opt.zone2 === 'sombrio' || o.opt.zone2 === 'inferno'; o.opt.zone = o.opt.traits;
@@ -154,7 +156,7 @@
     Object.keys(o.eq).forEach(function (k) { var e = o.eq[k]; if (!e || typeof e !== 'object') return; if (e.tier > 4) e.tier = 4; clampLines(e); });
     return o;
   }
-  function save() { try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { } updateState(); }
+  function save() { if (TM) { if (TM.kind === 'caos') { ACC.caos.cur = b.caos; acctSave(); } return; } try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { } updateState(); }
 
   // ---------- biblioteca de builds ----------
   var LIB = 'yggplanner.lib', CUR = 'yggplanner.cur', curId = null, savedSnap = null;
@@ -403,7 +405,9 @@
     if (!RC) return null; var a = +get(R) || 0, c = +get(RC) || 0, d = c - a; if (Math.abs(d) < 1e-9) return null;
     return h('span', { class: 'coff', title: COFF }, [' (' + (d > 0 ? '+' : '') + fmt(d, dg || 0) + (suf || '') + ')']);
   }
-  function refresh(full) { recompute(); save(); drawStats(); if (full) drawTab(); }
+  function refresh(full) { recompute(); save(); if (TM) { drawTreesPage(); return; } drawStats(); if (full) drawTab(); }
+  // pontos gastos: acima de 120 o custo é uma faixa (32 a 36 por ponto), então o texto mostra "mín a máx de total · estimativa"
+  function ptsUsedTxt() { return R.ptsUsedMax > R.ptsUsed ? fmt(R.ptsUsed) + ' a ' + fmt(R.ptsUsedMax) + ' de ' + fmt(R.ptsTotal) + ' pontos · estimativa' : R.ptsUsed + ' de ' + R.ptsTotal; }
 
   // ---------- cabeçalho ----------
   var TIERN = ['Inicial', '1ª classe', '2ª classe', 'Transcendental'];
@@ -471,6 +475,7 @@
     $('#btnNew').onclick = function () { var lib = libGet(); if (curId && lib[curId] && savedSnap === snap() || confirm('Há alterações não salvas. Começar uma build nova mesmo assim?')) { b = ensure(); curId = null; savedSnap = null; try { localStorage.removeItem(CUR); } catch (e) { } simRes = null; syncHeader(); refresh(true); } };
     $('#btnSave').onclick = function () { saveToLib(false); };
     $('#btnLib').onclick = openLib;
+    $('#btnTrees').onclick = function () { if ($('#treesPage')) closeTrees(); else openTrees(); };
     $('#bName').insertAdjacentElement('afterend', h('span', { id: 'saveState', class: 'state' }));
     document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToLib(false); } });
     $('#btnExport').onclick = openExport; $('#btnImport').onclick = openImport;
@@ -683,7 +688,7 @@
         h('div', { class: 'hname' }, [cl.n]),
         h('div', { class: 'hbuild' }, [b.name || 'Sem nome']),
         h('div', { class: 'hchips' }, [h('span', { class: 'chip' }, ['Nv ' + b.lv]), gd.role ? h('span', { class: 'chip' }, [gd.role]) : null,
-          left ? h('span', { class: 'chip ' + (left < 0 ? 'bad' : 'warn') }, [left + ' pts livres']) : null]),
+          left || R.ptsUsedMax > R.ptsUsed ? h('span', { class: 'chip ' + (left < 0 ? 'bad' : 'warn'), title: R.ptsUsedMax > R.ptsUsed ? ptsUsedTxt() : '' }, [left < 0 ? -left + ' pts a mais' : R.ptsUsedMax > R.ptsUsed ? 'até ' + left + ' pts livres (estim.)' : left + ' pts livres']) : null]),
         h('div', { class: 'hbars' }, [bar('HP', R.hp, 'hp'), bar('SP', R.sp, 'sp')])])]));
     function bar(l, v, k) { return h('div', { class: 'hb ' + k }, [h('span', null, [l]), h('b', null, [fmt(v), cOff(function (r) { return r[k]; })])]); }
     statPanel(el, wA);
@@ -759,7 +764,7 @@
     E.ST.forEach(function (k) { b.stats[k] = 1; }); recompute();
     var budget = R.ptsTotal;
     (g.stats || []).forEach(function (st) {
-      var k = st[0], tgt = Math.min(120, st[1]);
+      var k = st[0], tgt = Math.min(E.STAT_MAX, st[1]);
       while (b.stats[k] < tgt) { var c = E.statCost(b.stats[k]); if (c > budget) break; budget -= c; b.stats[k]++; }
     });
     // sobra: continua subindo os atributos do guia na mesma ordem, até 120
@@ -802,7 +807,7 @@
     var st = {}; E.ST.forEach(function (k) { st[k] = 1; });
     var tot = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0), bud = tot, cur = -1;
     for (var i = 0; i < plan.length; i++) {
-      var k = plan[i][0], t = Math.min(120, plan[i][1] || 1);
+      var k = plan[i][0], t = Math.min(E.STAT_MAX, plan[i][1] || 1);
       while (st[k] < t) { var c = E.statCost(st[k]); if (c > bud) break; bud -= c; st[k]++; }
       if (st[k] < t) { cur = i; break; }
     }
@@ -811,7 +816,7 @@
   function stepLevels(plan) {
     var st = {}, need = 0, out = []; E.ST.forEach(function (k) { st[k] = 1; });
     plan.forEach(function (p) {
-      var k = p[0], t = Math.min(120, p[1] || 1); while (st[k] < t) { need += E.statCost(st[k]); st[k]++; }
+      var k = p[0], t = Math.min(E.STAT_MAX, p[1] || 1); while (st[k] < t) { need += E.statCost(st[k]); st[k]++; }
       var L = 1; while (L <= 175 && E.statPointsTotal(L, b.cls) + (b.bonusPts || 0) < need) L++;
       out.push(L > 175 ? null : L);
     });
@@ -1149,7 +1154,7 @@
       distBox.appendChild(h('div', { class: 'dsum' }, [h('span', null, ['Nível ', h('b', null, [String(L)])]), h('span', null, ['Pontos ', h('b', null, [fmt(used) + ' / ' + fmt(d.tot)])]), h('span', { class: d.free ? 'warn' : 'ok' }, [d.cur < 0 ? (d.free ? d.free + ' livres (plano concluído, adicione passos)' : 'plano concluído') : d.free + ' guardados para o próximo passo'])]));
       E.ST.forEach(function (k) {
         var v = d.st[k], fin = 1; G.plan.forEach(function (p) { if (p[0] === k) fin = Math.max(fin, p[1]); });
-        distBox.appendChild(h('div', { class: 'sbar' }, [h('b', null, [STN[k]]), h('div', { class: 'track' }, [h('em', { style: 'width:' + (fin / 120 * 100) + '%' }), h('i', { style: 'width:' + (v / 120 * 100) + '%' }), h('u', { style: 'left:' + (b.stats[k] / 120 * 100) + '%', title: 'Sua build: ' + b.stats[k] })]), h('span', null, [String(v)])]));
+        distBox.appendChild(h('div', { class: 'sbar' }, [h('b', null, [STN[k]]), h('div', { class: 'track' }, [h('em', { style: 'width:' + (fin / E.STAT_MAX * 100) + '%' }), h('i', { style: 'width:' + (v / E.STAT_MAX * 100) + '%' }), h('u', { style: 'left:' + (b.stats[k] / 120 * 100) + '%', title: 'Sua build: ' + b.stats[k] })]), h('span', null, [String(v)])]));
       });
       var ul = h('ol', { class: 'plan' });
       G.plan.forEach(function (p, i) {
@@ -1158,7 +1163,7 @@
         if (gEdit) {
           var W = gw().plan[i], ss = h('select', { on: { change: function (ev) { W[0] = ev.target.value; gSave(); } } });
           E.ST.forEach(function (k) { ss.appendChild(h('option', { value: k, selected: k === p[0] }, [STN[k]])); });
-          li.innerHTML = ''; li.appendChild(h('span', { class: 'gedit' }, [ss, h('input', { type: 'number', class: 'num', min: 2, max: 120, value: p[1], on: { change: function (ev) { W[1] = Math.max(1, Math.min(120, +ev.target.value || 1)); gSave(); } } }),
+          li.innerHTML = ''; li.appendChild(h('span', { class: 'gedit' }, [ss, h('input', { type: 'number', class: 'num', min: 2, max: E.STAT_MAX, value: p[1], on: { change: function (ev) { W[1] = Math.max(1, Math.min(E.STAT_MAX, +ev.target.value || 1)); gSave(); } } }),
             h('span', { class: 'plv' }, [lvs[i] ? 'Nv ' + lvs[i] : 'após 175']), h('span', { class: 'grow' }),
             h('button', { class: 'sm ghost', on: { click: function () { moveIt(gw().plan, i, -1); gSave(); } } }, ['↑']),
             h('button', { class: 'sm ghost', on: { click: function () { moveIt(gw().plan, i, 1); gSave(); } } }, ['↓']),
@@ -1168,7 +1173,7 @@
       });
       distBox.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Ordem de distribuição (cada passo sobe o atributo até o valor indicado):']));
       distBox.appendChild(ul);
-      if (gEdit) distBox.appendChild(h('button', { class: 'sm', on: { click: function () { var last = G.plan[G.plan.length - 1]; gw().plan.push([last ? last[0] : 'str', Math.min(120, (last ? last[1] : 1) + 10)]); gSave(); } } }, ['+ Adicionar passo']));
+      if (gEdit) distBox.appendChild(h('button', { class: 'sm', on: { click: function () { var last = G.plan[G.plan.length - 1]; gw().plan.push([last ? last[0] : 'str', Math.min(E.STAT_MAX, (last ? last[1] : 1) + 10)]); gSave(); } } }, ['+ Adicionar passo']));
       if (G.traits && G.traits.length) distBox.appendChild(h('div', { class: 'tip' }, ['Traços (Nv 100+): ' + G.traits.map(function (s) { return TRN[s[0]] + ' ' + s[1]; }).join(' · ')]));
       distBox.appendChild(h('div', { class: 'tip' }, ['Barra clara: meta final. Barra cheia: valor nesse nível. Marcador: sua build atual.']));
       drawSk();
@@ -1203,19 +1208,19 @@
   }
   function tabStatus(t) {
     t.appendChild(stageBar());
-    var left = R.ptsTotal - R.ptsUsed;
+    var left = R.ptsTotal - R.ptsUsed, est = R.ptsUsedMax > R.ptsUsed, SM = E.STAT_MAX;
     var c = h('div', { class: 'card' }, [h('h3', null, ['Atributos base'])]);
-    c.appendChild(h('div', { class: 'row' }, [h('b', { class: left < 0 ? 'bad' : 'ok' }, ['Pontos restantes: ' + left]), h('span', { class: 'mut' }, ['(' + R.ptsUsed + ' de ' + R.ptsTotal + ')']),
+    c.appendChild(h('div', { class: 'row' }, [h('b', { class: left < 0 ? 'bad' : est && R.ptsTotal - R.ptsUsedMax < 0 ? 'warn' : 'ok', title: est ? 'Acima de ' + E.STAT_EST + ' o jogo cobra entre 32 e 36 pontos por ponto. O aviso de pontos a mais só aparece quando nem o menor valor cabe.' : '' }, ['Pontos restantes: ' + (est ? (R.ptsTotal - R.ptsUsedMax) + ' a ' + left : left)]), h('span', { class: 'mut' }, ['(' + ptsUsedTxt() + ')']),
       h('label', { class: 'inl' }, ['Pontos extras ', h('input', { class: 'num', type: 'number', value: b.bonusPts, on: { change: function (e) { b.bonusPts = +e.target.value || 0; refresh(true); } } })]),
       h('button', { on: { click: function () { E.ST.forEach(function (k) { b.stats[k] = 1; }); refresh(true); } } }, ['Zerar'])]));
     E.ST.forEach(function (k) {
-      var inp = h('input', { type: 'number', min: 1, max: 120, value: b.stats[k], on: { change: function (e) { b.stats[k] = Math.max(1, Math.min(120, +e.target.value || 1)); refresh(true); } } });
-      var bonus = (R[k] - b.stats[k]);
+      var inp = h('input', { type: 'number', min: 1, max: SM, value: b.stats[k], on: { change: function (e) { b.stats[k] = Math.max(1, Math.min(SM, +e.target.value || 1)); refresh(true); } } });
+      var bonus = (R[k] - b.stats[k]), nc = E.statCost(b.stats[k]), nx = E.statCostMax(b.stats[k]);
       c.appendChild(h('div', { class: 'stat' }, [
         h('b', null, [STN[k]]),
         h('button', { on: { click: function () { if (b.stats[k] > 1) { b.stats[k]--; refresh(true); } } } }, ['−']), inp,
-        h('button', { on: { click: function () { if (b.stats[k] < 120) { b.stats[k]++; refresh(true); } } } }, ['+']),
-        h('span', { class: 'mut' }, ['próximo: ' + E.statCost(b.stats[k]) + ' pts · equipamento ' + (bonus >= 0 ? '+' : '') + bonus + ' = ' + R[k]])
+        h('button', { on: { click: function () { if (b.stats[k] < SM) { b.stats[k]++; refresh(true); } } } }, ['+']),
+        h('span', { class: 'mut' }, [(b.stats[k] >= SM ? 'máximo (' + SM + ')' : 'próximo: ' + (nx > nc ? nc + ' a ' + nx + ' pts (estimativa)' : nc + ' pts')) + ' · equipamento ' + (bonus >= 0 ? '+' : '') + bonus + ' = ' + R[k]])
       ]));
     });
     t.appendChild(c);
@@ -1392,7 +1397,7 @@
     var warn = sl === 'weapon' && it && it.w && Y.classById[b.cls].wp.indexOf(it.w) < 0 || sl === 'shield' && leftBad();
     var bt = h('button', { class: 'eqs ' + side + (sl === selSlot ? ' sel' : '') + (it ? ' has' : '') + (ok ? '' : ' off') + (warn ? ' warnb' : ''),
       on: { click: function () { selSlot = sl; drawTab(); setTimeout(function () { var ed = $('#slotEd'); if (ed && ed.scrollIntoView) ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 20); },
-        dblclick: function () { if (ok) pickerModal(itemsFor(sl), 'Escolher ' + slotName(sl), function (x) { if (!x) return; b.eq[sl] = E.newEq(x.id); if (sl === 'weapon' && x.th) delete b.eq.shield; refresh(true); }, { icon: true, cli: E.EXTRA_SLOT[sl] ? true : undefined }); } } },
+        dblclick: function () { if (ok) pickerModal(itemsFor(sl), 'Escolher ' + slotName(sl), function (x) { if (!x) return; b.eq[sl] = E.newEq(x.id); if (sl === 'weapon' && x.th) delete b.eq.shield; refresh(true); }, { icon: true, cli: E.EXTRA_SLOT[sl] ? true : undefined, cmp: sl }); } } },
       side === 'l' ? [txt, ico] : [ico, txt]);
     if (it) tipOn(bt, function () { return itemTip(it, e, sl); });
     return bt;
@@ -1513,7 +1518,7 @@
       h('div', { class: 'eqname' }, [h('b', null, [b.name || 'Sem nome']), h('small', null, [cl.n + ' · Nv ' + b.lv])])]);
     grid.appendChild(colL); grid.appendChild(mid); grid.appendChild(colR);
     win.appendChild(grid);
-    if (eqMode === 'base') win.appendChild(h('div', { class: 'eqammo' }, [eqSlot('ammo', 'r')]));
+    if (eqMode === 'base') win.appendChild(h('div', { class: 'eqammo' }, [petSlot(), eqSlot('ammo', 'r')]));
     win.appendChild(h('div', { class: 'eqfoot' }, [
       h('span', null, [h('small', null, ['ATQ']), h('b', null, [fmt(R.batk * 2) + ' + ' + fmt(R.wAtkBase + R.refAtk + R.equipAtk)])]),
       h('span', null, [h('small', null, ['ATQM']), h('b', null, [fmt(R.matk)])]),
@@ -1522,13 +1527,39 @@
       h('span', null, [h('small', null, ['ASPD']), h('b', null, [fmt(R.aspdEff)])]),
       h('span', null, [h('small', null, ['Peso']), h('b', { class: R.weight > R.maxWeight ? 'bad' : '' }, [fmt(R.weight) + ' / ' + fmt(R.maxWeight)])])]));
     t.appendChild(win);
+    t.appendChild(eqHelp());
     if (eqMode === 'base' || eqMode === 'shadow') {
       var gb = h('button', { title: 'Gera um comando @itemopcao por equipamento para criar os itens no jogo' }, ['Comandos do jogo']);
       gb.addEventListener('click', function () { openGameCmds(eqMode === 'shadow' ? SHD_SLOTS : CMD_SLOTS); });
       t.appendChild(h('div', { class: 'row gcbar' }, [gb, h('small', { class: 'mut' }, ['Cria os itens no jogo com @itemopcao (raridade e bônus aleatórios).'])]));
     }
     var ed = slotEditor(selSlot); ed.id = 'slotEd'; t.appendChild(ed);
+    if (eqMode === 'base') t.appendChild(goalsCard());
     t.appendChild(extraEditor());
+  }
+  // slot do Pet na janela de equipamento, ao lado dos outros: abre a lista de pets
+  function petSlot() {
+    var p = petById[b.pet];
+    var bt = h('button', { class: 'eqs l petslot' + (p ? ' has' : ''), title: p ? 'Pet equipado (Lealdade Alta). Clique para trocar.' : 'Escolher um pet',
+      on: { click: function () { eqMode = 'pet'; UI.eqMode = 'pet'; uiSave(); drawTab(); } } },
+      [h('span', { class: 'eqt' }, [h('small', null, ['Pet']), h('b', null, p ? [h('span', { class: 'nm' }, [p.n])] : ['—']), p ? h('em', null, ['Lealdade Alta']) : null]),
+        h('span', { class: 'eqi' }, [p ? itemIcon(p.id) : h('span', { class: 'eqph eq-pet' })])]);
+    if (p) tipOn(bt, function () { return h('div', { class: 'itip' }, [h('div', { class: 'ith' }, [itemIcon(p.id, 'ico lg'), h('span', null, [h('b', null, [p.n]), h('small', null, ['Lealdade Alta'])])])].concat(p.t.map(function (l) { return h('div', { class: 'tip' }, [l]); }))); });
+    return bt;
+  }
+  // quadro "Como usar": depois de fechado, fica fechado (lembrado no navegador)
+  function eqHelp() {
+    var d = h('details', { class: 'card eqhelp' }, [h('summary', null, ['Como usar']),
+      h('ul', null, [
+        h('li', null, ['Clique num slot para editar o item abaixo da janela; duplo clique abre a lista para trocar.']),
+        h('li', null, ['Comum, Sombrio e Visual trocam o conjunto de slots. O Pet fica ao lado da munição: clique nele para escolher.']),
+        h('li', null, ['Passe o mouse num item para ver os efeitos que estão contando (verde) e os que não estão.']),
+        h('li', null, ['Na lista de itens, passe o mouse (ou toque em ⇄) para comparar os atributos com o item equipado.']),
+        h('li', null, ['Em cada bônus aleatório, a prioridade marca o que é ideal naquela peça ou o que deve somar em várias peças para uma meta da build.']),
+        h('li', null, ['Linhas em roxo não saem originalmente no equipamento: só combinando ou usando pedra dimensional.'])])]);
+    if (UI.eqHelp !== 0) d.open = true;
+    d.addEventListener('toggle', function () { if (!d.open) { UI.eqHelp = 0; uiSave(); } });
+    return d;
   }
   // ----- Pets (mascotes): o equipado sempre conta com o bônus da Lealdade Alta -----
   var petById = {}; (Y.pets || []).forEach(function (p) { petById[p.id] = p; });
@@ -1575,6 +1606,40 @@
     return Y.items.filter(function (it) { return E.cardFits(sl, it, gem ? gslot : undefined); });
   }
   function idTag(it) { return h('span', { class: 'iid', title: 'ID do item' }, ['#' + it.id]); }
+  // ----- comparador: atributos da build com o item da lista no lugar do equipado (mesmo refino; sem cartas e bônus aleatórios) -----
+  var CMPK = [['FOR', 'str'], ['AGI', 'agi'], ['VIT', 'vit'], ['INT', 'int'], ['DES', 'dex'], ['SOR', 'luk'],
+    ['ATQ', function (r) { return r.batk * 2 + r.wAtkBase + r.refAtk + r.equipAtk; }], ['ATQM', 'matk'], ['HP', 'hp'], ['SP', 'sp'],
+    ['DEF', function (r) { return r.def + r.def2; }], ['DEFM', function (r) { return r.mdef + r.mdef2; }], ['Precisão', 'hit'], ['Esquiva', 'flee'],
+    ['Crítico', 'critChance', 1], ['ASPD', 'aspdEff', 1], ['Pós-conjuração', function (r) { return -(r.afterCast || 0); }, 0, '%'],
+    ['Conjuração variável', function (r) { return r.castScale * Math.max(0, 1 + (r.B.castVar || 0) / 100) * 100; }, 0, '%', true],
+    ['P.ATQ', 'patk'], ['S.ATQM', 'smatk'], ['RES', 'res'], ['MRES', 'mres']];
+  var cmpCache = {};
+  function cmpCompute(sl, it) {
+    var key = sl + ':' + it.id + ':' + snap().length;
+    if (cmpCache.k === key) return cmpCache.r;
+    var o = cl(b), cur = b.eq[sl];
+    o.eq[sl] = E.newEq(it.id); if (cur && sl !== 'ammo') o.eq[sl].ref = cur.ref || 0;
+    if (sl === 'weapon' && it.th) delete o.eq.shield;
+    var r = E.compute(o); cmpCache = { k: key, r: r }; return r;
+  }
+  function cmpShow(box, sl, it) {
+    if (!box) return;
+    var r2 = cmpCompute(sl, it), cur = b.eq[sl], cit = cur && Y.itemById[cur.id];
+    var tb = h('table', { class: 'tbl cmpt' }, [h('tr', null, [h('th', null, ['']), h('th', null, [cit ? 'Atual' : 'Vazio']), h('th', null, ['Com este']), h('th', null, ['Diferença'])])]);
+    var nch = 0;
+    CMPK.forEach(function (k) {
+      var f = typeof k[1] === 'function' ? k[1] : function (r) { return r[k[1]] || 0; };
+      var a = f(R), z = f(r2), d = z - a; if (Math.abs(d) < 0.05 && !/^(ATQ|ATQM|HP|SP|DEF|DEFM)$/.test(k[0])) return;
+      if (Math.abs(d) >= 0.05) nch++;
+      var good = k[4] ? d < 0 : d > 0, u = k[3] || '';
+      tb.appendChild(h('tr', null, [h('td', null, [k[0]]), h('td', null, [fmt(a, k[2]) + u]), h('td', null, [fmt(z, k[2]) + u]),
+        h('td', { class: Math.abs(d) < 0.05 ? 'mut' : good ? 'ok' : 'bad' }, [Math.abs(d) < 0.05 ? '=' : (d > 0 ? '+' : '') + fmt(d, k[2] || (Math.abs(d) < 1 ? 1 : 0)) + u])]));
+    });
+    box.innerHTML = '';
+    box.appendChild(h('div', { class: 'cmph' }, [itemIcon(it.id, 'ico'), h('b', null, [it.n]), h('small', { class: 'mut' }, [' no lugar de ' + (cit ? (cur.ref ? '+' + cur.ref + ' ' : '') + cit.n : 'nada') + (cur && cur.ref && sl !== 'ammo' ? ' · mesmo refino' : '') + ' · sem cartas e bônus aleatórios'])]));
+    box.appendChild(tb);
+    if (!nch) box.appendChild(h('small', { class: 'mut' }, ['Nenhum atributo muda.']));
+  }
   function pickerModal(list, title, onPick, opts) {
     opts = opts || {};
     var q = h('input', { placeholder: opts.mon ? 'Buscar por nome…' : 'Buscar por nome ou ID…', style: 'width:100%' });
@@ -1582,6 +1647,7 @@
     var hasCli = list.some(function (it) { return it.cl && !it.cf; });
     var cli = h('input', { type: 'checkbox', checked: opts.cli != null ? opts.cli : pickFilter.cli, on: { change: function () { if (opts.cli == null) pickFilter.cli = cli.checked; } } });
     var box = h('div', { class: 'list' });
+    var cmpBox = opts.cmp ? h('div', { class: 'cmpbox' }, [h('small', { class: 'mut' }, ['Passe o mouse num item (ou toque em ⇄) para comparar os atributos com ' + (b.eq[opts.cmp] && Y.itemById[b.eq[opts.cmp].id] ? 'o item equipado' : 'o slot vazio') + '.'])]) : null;
     function fill() {
       box.innerHTML = '';
       var s = q.value.trim().toLowerCase(), n = 0;
@@ -1594,14 +1660,16 @@
         var d = [];
         if (it.a) d.push('ATQ ' + it.a); if (it.ma) d.push('ATQM ' + it.ma); if (it.d) d.push('DEF ' + it.d); if (it.md) d.push('MDEF ' + it.md); if (it.sl && !hasSlTxt(it)) d.push('[' + it.sl + ']'); if (it.lv) d.push('Nv ' + it.lv);
         if (it.w) d.push(Y.weaponNames[it.w] || it.w);
-        var row = h('div', { class: 'it', on: { click: function () { onPick(it); closeModal(); } } }, [h('span', { class: 'mcell' }, [opts.mon ? h('span', { class: 'mbox' }, [mobImg(it.id)]) : h('span', { class: 'eqi sm' }, [itemIcon(it.id)]), h('span', null, [it.n]), opts.mon ? null : idTag(it), cliTag(it)]), h('span', { class: 'mut' }, [d.join(' · ')])]);
+        var cb = opts.cmp ? h('button', { class: 'sm ghost cmpb', title: 'Comparar com o equipado', on: { click: function (ev) { ev.stopPropagation(); cmpShow(cmpBox, opts.cmp, it); } } }, ['⇄']) : null;
+        var row = h('div', { class: 'it', on: { click: function () { onPick(it); closeModal(); } } }, [h('span', { class: 'mcell' }, [opts.mon ? h('span', { class: 'mbox' }, [mobImg(it.id)]) : h('span', { class: 'eqi sm' }, [itemIcon(it.id)]), h('span', null, [it.n]), opts.mon ? null : idTag(it), cliTag(it)]), h('span', { class: 'mut' }, [d.join(' · ')]), cb]);
         if (!opts.mon) tipOn(row, function () { return itemTip(it); });
+        if (opts.cmp) row.addEventListener('mouseenter', function () { cmpShow(cmpBox, opts.cmp, it); });
         box.appendChild(row);
       });
       if (!n) box.appendChild(h('div', { class: 'it mut' }, ['Nenhum resultado']));
     }
     q.addEventListener('input', fill); chk.addEventListener('change', fill); cli.addEventListener('change', fill); fill();
-    openModal(h('div', null, [h('h3', null, [title]), q,
+    openModal(h('div', null, [h('h3', null, [title]), q, cmpBox,
       opts.usable === false ? null : h('label', { class: 'inl' }, [chk, 'Somente usáveis pela classe e nível atual']),
       hasCli ? h('label', { class: 'inl', title: 'Itens que estão no cliente do jogo (jogo.yggidle.com.br) mas não na wiki. Podem não existir no servidor: cabe a você decidir.' }, [cli, 'Incluir itens que só estão no cliente do jogo (não confirmados na wiki)']) : null,
       box, h('div', { class: 'row' }, [h('button', { on: { click: closeModal } }, ['Cancelar']), opts.clear ? h('button', { on: { click: function () { onPick(null); closeModal(); } } }, ['Remover']) : null])]));
@@ -1671,7 +1739,7 @@
       c.appendChild(h('div', { class: 'tip' }, ['Este slot também aceita uma ' + (b.cls === 'nin' ? 'adaga' : 'adaga, espada de 1 mão ou machado de 1 mão') + ' na mão esquerda.']));
     }
     c.appendChild(h('div', { class: 'row' }, [
-      h('button', { class: 'pri', on: { click: function () { pickerModal(itemsFor(sl), 'Escolher ' + slotName(sl), function (x) { if (!x) return; b.eq[sl] = E.newEq(x.id); if (sl === 'weapon' && x.th) delete b.eq.shield; refresh(true); }, { icon: true, cli: E.EXTRA_SLOT[sl] ? true : undefined }); } } }, [it ? 'Trocar item' : 'Escolher item']),
+      h('button', { class: 'pri', on: { click: function () { pickerModal(itemsFor(sl), 'Escolher ' + slotName(sl), function (x) { if (!x) return; b.eq[sl] = E.newEq(x.id); if (sl === 'weapon' && x.th) delete b.eq.shield; refresh(true); }, { icon: true, cli: E.EXTRA_SLOT[sl] ? true : undefined, cmp: sl }); } } }, [it ? 'Trocar item' : 'Escolher item']),
       it ? h('button', { on: { click: function () { delete b.eq[sl]; refresh(true); } } }, ['Remover']) : null,
       it && cmdSlot(sl) ? h('button', { title: 'Copia o comando @itemopcao deste item', on: { click: function () { var o = gameCmd(sl); if (o) copyPlain(o.cmd, function () { toast('Copiado: ' + o.cmd + (o.warn.length ? ' · ' + o.warn.join('; ') : '')); }); } } }, ['Copiar comando']) : null,
       it ? h('span', { class: 'eqi lg' }, [itemIcon(it.id)]) : null, it ? h('b', null, [it.n]) : null, it ? idTag(it) : null, it ? cliTag(it) : null]));
@@ -1769,7 +1837,7 @@
   // pool do item no jogo: alguns bônus só saem em certas peças (ex.: Pós-conjuração só no elmo do meio, armadura e acessório)
   function slotGrp(sl) { return sl === 'accL' || sl === 'accR' ? 'acc' : sl; }
   function inPool(tid, sl) { var t = E.BT[tid]; return !t || !t.slots || t.slots.indexOf(slotGrp(sl)) >= 0; }
-  var OFFPOOL = 'Esta opção não faz parte da pool deste item no jogo: o item nunca sorteia essa linha. O planner calcula o bônus, mas o "Copiar comando" vai falhar dentro do jogo com esta linha.';
+  var OFFPOOL = 'Esta linha não sai originalmente neste equipamento: só é possível obtê-la combinando ou usando pedra dimensional. O planner calcula o bônus, mas o "Copiar comando" vai falhar dentro do jogo com esta linha.';
   function typesForSlot(sl) { return Y.bonus.types; }
   function paramOpts(t) {
     if (t.param === 'nb') return [['Normal', 'Normal'], ['Chefe', 'Chefe']];
@@ -1785,7 +1853,7 @@
     ['p', 'm', 'n'].forEach(function (f) {
       var og = h('optgroup', { label: Y.bonus.families[f] });
       typesForSlot(sl).filter(function (x) { return x.f === f && E.lineRange(x.id, e.rar, e.tier); }).forEach(function (x) {
-        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? '' : OFFPOOL }, [x.n + (ok ? '' : ' ⚠ fora da pool')]));
+        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? '' : OFFPOOL }, [x.n + (ok ? '' : ' ◆ só combinando ou com pedra dimensional')]));
       });
       ts.appendChild(og);
     });
@@ -1793,6 +1861,7 @@
     if (off) { ts.classList.add('offpool'); ts.title = OFFPOOL; }
     var row = h('div', { class: 'line' + (off ? ' offline' : '') }, [ts]);
     if (off) row.title = OFFPOOL;
+    var offNote = off ? h('div', { class: 'offnote' }, ['◆ Esta linha não sai originalmente neste equipamento: só é possível obtê-la combinando ou usando pedra dimensional.']) : null;
     var po = t ? paramOpts(t) : null;
     if (po) { var ps = h('select', { on: { change: function (ev) { L.p = ev.target.value; refresh(false); } } }); po.forEach(function (o) { ps.appendChild(h('option', { value: o[0], selected: o[0] === L.p }, [o[1]])); }); row.appendChild(ps); } else row.appendChild(h('span'));
     if (t) {
@@ -1803,7 +1872,69 @@
       var dimCount = (e.lines || []).filter(function (x) { return x.d; }).length, rar = Y.bonus.rarities[e.rar];
       row.appendChild(h('label', { class: 'inl', title: 'Linha dimensional (reroll dimensional)' }, [h('input', { type: 'checkbox', checked: !!L.d, disabled: !L.d && dimCount >= rar.dim, on: { change: function (ev) { L.d = ev.target.checked ? 1 : 0; refresh(true); } } }), 'dim.']));
     }
-    return row;
+    var pri = t ? prioRow(L) : null;
+    if (pri) row.classList.add(L.pr === 'i' ? 'pri-i' : L.pr === 's' ? 'pri-s' : 'pri-0');
+    return pri || offNote ? h('div', { class: 'lwrap' }, [row, pri, offNote]) : row;
+  }
+  // ----- prioridade de cada linha e metas da build (ex.: 90% de resistência a Neutro somando várias peças) -----
+  function lineKey(t, p) { return t + '|' + (p || ''); }
+  function goalName(g) { var t = E.BT[g.t], po = t && paramOpts(t), pl = po && (po.filter(function (o) { return o[0] === g.p; })[0] || [])[1]; return (t ? t.n : g.t) + (pl ? ' · ' + pl : ''); }
+  function goalUnit(g) { var t = E.BT[g.t]; return t && t.pct ? '%' : ''; }
+  function goalFor(L) { return (b.goals || []).filter(function (g) { return g.t === L.t && (g.p || '') === (L.p || ''); })[0] || null; }
+  // soma das linhas iguais (mesmo bônus e mesmo parâmetro) em todas as peças equipadas
+  function goalSum(g) {
+    var tot = 0, by = [];
+    Object.keys(b.eq).forEach(function (sl) {
+      var e = b.eq[sl]; if (!e || !Y.itemById[e.id]) return;
+      (e.lines || []).forEach(function (L) { if (L.t === g.t && (L.p || '') === (g.p || '') && L.v) { tot += L.v; by.push({ sl: sl, v: L.v, pr: L.pr, it: Y.itemById[e.id] }); } });
+    });
+    return { tot: tot, by: by };
+  }
+  function newGoal(L) {
+    var t = E.BT[L.t], def = /resist/i.test(t.n) ? 90 : (E.lineRange(L.t, 4, 4) || [0, 10])[1] * 3;
+    var v = prompt('Meta da build para "' + goalName({ t: L.t, p: L.p }) + '" (soma de todas as peças):', def);
+    if (v === null) return null;
+    var g = { id: 'g' + Date.now().toString(36), t: L.t, p: L.p || '', v: Math.max(1, +String(v).replace(',', '.') || def) };
+    b.goals.push(g); return g;
+  }
+  function prioRow(L) {
+    var g = L.pr === 's' ? goalFor(L) : null;
+    var sel = h('select', { class: 'prisel', title: 'Prioridade desta linha na peça', on: { change: function (ev) {
+      var v = ev.target.value;
+      if (v === 's' && !goalFor(L) && !newGoal(L)) { ev.target.value = L.pr || ''; return; }
+      if (v) L.pr = v; else delete L.pr;
+      refresh(true); } } }, [h('option', { value: '' }, ['Sem prioridade']), h('option', { value: 'i', selected: L.pr === 'i' }, ['Ideal nesta peça']), h('option', { value: 's', selected: L.pr === 's' }, ['Somar em várias peças'])]);
+    var kids = [h('small', { class: 'mut' }, ['Prioridade']), sel];
+    if (g) {
+      var sm = goalSum(g), pc = Math.min(100, sm.tot / g.v * 100);
+      kids.push(h('span', { class: 'gchip' + (sm.tot >= g.v ? ' done' : '') }, ['Meta: ' + fmt(sm.tot, 1) + ' / ' + fmt(g.v, 1) + goalUnit(g), h('i', { style: 'width:' + pc + '%' })]));
+    }
+    return h('div', { class: 'prirow' }, kids);
+  }
+  function goalsCard() {
+    var c = h('div', { class: 'card goals' }, [h('div', { class: 'ch' }, [h('h3', null, ['Metas da build']), h('span', { class: 'grow' }), h('small', { class: 'mut' }, ['soma das linhas iguais em todas as peças'])])]);
+    if (!b.goals.length) c.appendChild(h('div', { class: 'tip' }, ['Nenhuma meta. Numa linha de bônus aleatório, escolha a prioridade "Somar em várias peças" para criar uma meta (ex.: 90% de resistência a Neutro), ou adicione abaixo.']));
+    b.goals.forEach(function (g, gi) {
+      var sm = goalSum(g), pc = Math.min(100, sm.tot / g.v * 100), u = goalUnit(g), done = sm.tot >= g.v;
+      var vin = h('input', { type: 'number', class: 'num', value: g.v, min: 1, on: { change: function (ev) { g.v = Math.max(1, +ev.target.value || g.v); refresh(true); } } });
+      c.appendChild(h('div', { class: 'goal' + (done ? ' done' : '') }, [
+        h('div', { class: 'gh' }, [h('b', null, [goalName(g)]), h('span', { class: 'grow' }), h('span', { class: done ? 'ok' : 'warn' }, [fmt(sm.tot, 1) + u + ' de ']), vin, h('span', null, [u]),
+          h('button', { class: 'sm ghost', title: 'Apagar a meta', on: { click: function () { b.goals.splice(gi, 1); Object.keys(b.eq).forEach(function (sl) { var e = b.eq[sl]; (e && e.lines || []).forEach(function (L) { if (L.pr === 's' && L.t === g.t && (L.p || '') === (g.p || '')) delete L.pr; }); }); refresh(true); } } }, ['×'])]),
+        h('div', { class: 'gbar' }, [h('i', { style: 'width:' + pc + '%' })]),
+        h('div', { class: 'gby' }, sm.by.length ? sm.by.map(function (x) { return h('span', { class: 'chip' + (x.pr === 's' ? ' ok' : x.pr === 'i' ? ' warn' : ''), title: x.it.n + (x.pr === 's' ? ' · marcada para somar' : x.pr === 'i' ? ' · ideal nesta peça' : '') }, [slotName(x.sl) + ' +' + fmt(x.v, 1) + u]); }).concat(done ? [] : [h('small', { class: 'mut' }, ['faltam ' + fmt(g.v - sm.tot, 1) + u])]) : [h('small', { class: 'mut' }, ['Nenhuma peça tem esta linha ainda.'])])]));
+    });
+    // adicionar meta à mão
+    var ts = h('select'), ps = h('select'), vs = h('input', { type: 'number', class: 'num', value: 90, min: 1 });
+    ts.appendChild(h('option', { value: '' }, ['Bônus…']));
+    Y.bonus.types.forEach(function (x) { ts.appendChild(h('option', { value: x.id }, [x.n])); });
+    function fillP() { ps.innerHTML = ''; var t = E.BT[ts.value], po = t && paramOpts(t); ps.style.display = po ? '' : 'none'; (po || []).forEach(function (o) { ps.appendChild(h('option', { value: o[0] }, [o[1]])); }); }
+    ts.addEventListener('change', fillP); fillP();
+    c.appendChild(h('div', { class: 'row gadd' }, [h('small', { class: 'mut' }, ['Nova meta:']), ts, ps, vs, h('button', { class: 'sm', on: { click: function () {
+      if (!ts.value) { toast('Escolha o bônus da meta'); return; }
+      var p = ps.style.display === 'none' ? '' : ps.value;
+      if (b.goals.some(function (g) { return g.t === ts.value && (g.p || '') === p; })) { toast('Essa meta já existe'); return; }
+      b.goals.push({ id: 'g' + Date.now().toString(36), t: ts.value, p: p, v: Math.max(1, +vs.value || 1) }); refresh(true); } } }, ['Adicionar'])]));
+    return c;
   }
   function extraEditor() {
     var c = h('div', { class: 'card' }, [h('h3', null, ['Bônus personalizados'])]);
@@ -1840,11 +1971,19 @@
     var ch = true;
     while (ch) { ch = false; tabsOf().forEach(function (tb) { tb.sk.forEach(function (s) { if (tLv(s[0]) && !reqOk(s)) { delete b.tree[s[0]]; syncSim(s[0]); ch = true; } }); }); }
   }
-  function canUp(s, ti) { var tb = tabsOf()[ti]; return tLv(s[0]) < s[1] && reqOk(s) && gateOk(ti) && (s[5] || tabLeft(ti) > 0); }
+  // como na janela do jogo, só que o que falta (pré-requisito, pontos, aba anterior) é avisado e nunca impede
+  function canUp(s, ti) { return tLv(s[0]) < s[1]; }
+  function tabLeftRaw(ti) { var T = tabsOf(), best = Infinity, P = 0, U = 0; for (var k = T.length - 1; k >= 0; k--) { P += T[k].pts; U += tabUsed(T[k]); if (k <= ti) best = Math.min(best, P - U); } return best === Infinity ? 0 : best; }
+  function skMissing(s, ti) {
+    var out = [];
+    s[2].forEach(function (r) { if (inClass(r[0]) && tLv(r[0]) < r[1]) out.push(skLabel(r[0]) + ' ' + r[1]); });
+    if (!gateOk(ti)) out.push('pontos da aba anterior');
+    return out;
+  }
   // sobe a habilidade; se faltar pré-requisito, preenche a cadeia inteira antes (como no jogo ao clicar numa avançada)
-  function skUp(s, ti, n) {
+  function skUp(s, ti, n, fill) {
     var auto = null;
-    if (!reqOk(s) && gateOk(ti) && tLv(s[0]) < s[1]) {
+    if (fill && !reqOk(s) && tLv(s[0]) < s[1]) {
       var before = Object.assign({}, b.tree);
       s[2].forEach(function (r) { if (inClass(r[0]) && tLv(r[0]) < r[1]) learn(r[0], r[1]); });
       var changed = Object.keys(b.tree).filter(function (k) { return (b.tree[k] || 0) !== (before[k] || 0); });
@@ -1856,7 +1995,12 @@
     if (auto && auto.length) toast('Pré-requisitos preenchidos: ' + auto.map(function (a) { return skLabel(a) + ' ' + tLv(a); }).join(', '));
     return k || (auto ? 1 : 0);
   }
-  function skDown(s, n) { var lv = Math.max(0, tLv(s[0]) - (n || 1)); if (lv) b.tree[s[0]] = lv; else delete b.tree[s[0]]; cascade(); syncSim(s[0]); refresh(true); }
+  function skDown(s, n) { var lv = Math.max(0, tLv(s[0]) - (n || 1)); if (lv) b.tree[s[0]] = lv; else delete b.tree[s[0]]; syncSim(s[0]); refresh(true); }
+  // Redefinir / Confirmar: a árvore confirmada fica guardada; Redefinir volta para ela
+  var skBase = null;
+  function skBaseKey() { return b.cls + ':' + b.stage; }
+  function skBaseSync() { if (!skBase || skBase.k !== skBaseKey()) skBase = { k: skBaseKey(), t: JSON.stringify(b.tree) }; }
+  function skPending() { var a = JSON.parse(skBase.t), n = 0, ks = {}; Object.keys(a).concat(Object.keys(b.tree)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { if ((a[k] || 0) !== (b.tree[k] || 0)) n++; }); return n; }
   // aprende uma habilidade levando junto os pré-requisitos (usado pelo guia)
   function learn(ae, lv, seen) {
     seen = seen || {}; if (seen[ae]) return; seen[ae] = 1;
@@ -1881,9 +2025,9 @@
     return skTipFull(s[0], lv, s[1], [
       reqs.length ? h('div', { class: 'treq' }, ['Requer: '].concat(reqs.map(function (r) { var ok = tLv(r[0]) >= r[1]; return h('span', { class: ok ? 'ok' : 'bad' }, [(ok ? '✓ ' : '✗ ') + skLabel(r[0]) + ' ' + r[1]]); }))) : null,
       deps.length ? h('div', { class: 'tip' }, ['Libera: ' + deps.join(', ')]) : null,
-      !gateOk(ti) ? h('div', { class: 'bad tip' }, ['Gaste todos os pontos da aba anterior primeiro (troca de classe).']) : null,
+      !gateOk(ti) ? h('div', { class: 'warn tip' }, ['Aviso: no jogo, os pontos da aba anterior precisam ser gastos antes (troca de classe).']) : null,
       s[5] ? h('div', { class: 'tip ok' }, ['Não gasta pontos (habilidade de quest ou concedida).']) : null,
-      h('div', { class: 'tip', style: 'opacity:.7' }, [(reqs.some(function (r) { return tLv(r[0]) < r[1]; }) ? 'Clique: preenche os pré-requisitos e aprende · ' : 'Clique: +1 · ') + 'Botão direito: −1 · Shift+clique: máximo'])]);
+      h('div', { class: 'tip', style: 'opacity:.7' }, ['Clique: +1 · Botão direito: −1 · Shift+clique: máximo' + (reqs.some(function (r) { return tLv(r[0]) < r[1]; }) ? ' · Ctrl+clique: preenche os pré-requisitos' : '')])]);
   }
   // linhas de pré-requisito desenhadas sobre a grade
   function drawLinks(wrap, grid, tb, cells) {
@@ -1902,8 +2046,8 @@
         if (Math.abs(y2 - y1) < 8) { y1 = a.offsetTop + ab.offsetTop + ab.offsetHeight / 2; y2 = y1; x1 += (x2 > x1 ? 1 : -1) * ab.offsetWidth / 2; x2 -= (x2 > x1 ? 1 : -1) * zb.offsetWidth / 2; d = 'M' + x1 + ' ' + y1 + 'H' + x2; }
         else if (y2 < y1) { y1 = a.offsetTop + ab.offsetTop; y2 = z.offsetTop + z.offsetHeight; var my = y2 + 5; d = 'M' + x1 + ' ' + y1 + 'V' + my + 'H' + x2 + 'V' + y2; }
         else { y1 = a.offsetTop + a.offsetHeight; var my2 = z.offsetTop - 5; d = 'M' + x1 + ' ' + y1 + 'V' + my2 + 'H' + x2 + 'V' + y2; }
-        var ok = tLv(r[0]) >= r[1];
-        var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'lk' + (ok ? ' ok' : tLv(r[0]) ? ' part' : ''));
+        var ok = tLv(r[0]) >= r[1], lit = tLv(r[0]) > 0 && tLv(s[0]) > 0, miss = tLv(s[0]) > 0 && !ok;
+        var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'lk' + (miss ? ' miss' : lit ? ' ok' : tLv(r[0]) ? ' part' : ''));
         p.setAttribute('data-a', r[0]); p.setAttribute('data-z', s[0]); svg.appendChild(p);
         var tx = document.createElementNS(NS, 'text'); tx.setAttribute('x', x2 + 4); tx.setAttribute('y', y2 - 3); tx.setAttribute('class', 'lkn' + (ok ? ' ok' : '')); tx.textContent = r[1]; svg.appendChild(tx);
       });
@@ -1946,19 +2090,21 @@
     win.appendChild(tabsEl);
     if (skTab === T.length) { tabExtra(win); t.appendChild(win); tabSkillsSim(t); return; }
     if (!T.length) { win.appendChild(h('div', { class: 'mut', style: 'padding:16px' }, ['Árvore indisponível para esta classe.'])); t.appendChild(win); return; }
-    var tb = T[skTab], used = tabUsed(tb), left = tabLeft(skTab), gate = gateOk(skTab);
+    skBaseSync();
+    var tb = T[skTab], used = tabUsed(tb), left = tabLeftRaw(skTab), gate = gateOk(skTab);
     var rows = 1; tb.sk.forEach(function (s) { rows = Math.max(rows, s[4] + 1); });
     var grid = h('div', { class: 'skgrid', style: 'grid-template-rows:repeat(' + rows + ',auto)' });
     var cells = {};
     tb.sk.forEach(function (s) {
-      var lv = tLv(s[0]), ok = reqOk(s) && gate, d = Y.sk2[s[0]] || { n: s[0] };
-      var cls = 'skc' + (lv ? ' got' : '') + (lv >= s[1] ? ' max' : '') + (!ok && !lv ? ' lock' : '') + (s[5] ? ' free' : '');
-      var ib = h('button', { class: 'skib', on: { click: function (e) { if (skUp(s, skTab, e.shiftKey ? 99 : 1) === 0) toast(!gate ? 'Gaste os pontos da aba anterior primeiro' : !reqOk(s) ? 'Pré-requisitos não atendidos' : lv >= s[1] ? 'Nível máximo' : 'Sem pontos nesta aba'); },
+      var lv = tLv(s[0]), ok = reqOk(s) && gate, d = Y.sk2[s[0]] || { n: s[0] }, miss = lv ? skMissing(s, skTab) : [];
+      var cls = 'skc' + (lv ? ' got' : '') + (lv >= s[1] ? ' max' : '') + (!ok && !lv ? ' lock' : '') + (s[5] ? ' free' : '') + (miss.length ? ' miss' : '');
+      var ib = h('button', { class: 'skib', on: { click: function (e) { if (skUp(s, skTab, e.shiftKey ? 99 : 1, e.ctrlKey || e.metaKey) === 0) toast('Nível máximo'); },
         contextmenu: function (e) { e.preventDefault(); if (lv) skDown(s, e.shiftKey ? 99 : 1); } } }, [skillIcon(s[0])]);
       var cell = h('div', { class: cls, 'data-ae': s[0], style: 'grid-column:' + (s[3] + 1) + ';grid-row:' + (s[4] + 1) }, [ib,
         h('div', { class: 'skn' }, [d.n]),
         h('div', { class: 'skl' }, [h('button', { class: 'mi', disabled: !lv, on: { click: function () { skDown(s, 1); } } }, ['−']), h('span', null, [lv + '/' + s[1]]),
-          h('button', { class: 'pl', disabled: !(canUp(s, skTab) || (gate && !reqOk(s) && lv < s[1])), on: { click: function (e) { skUp(s, skTab, e.shiftKey ? 99 : 1); } } }, ['+'])]),
+          h('button', { class: 'pl', disabled: lv >= s[1], title: !ok && lv < s[1] ? 'Falta: ' + skMissing(s, skTab).join(', ') + ' (só aviso)' : '', on: { click: function (e) { skUp(s, skTab, e.shiftKey ? 99 : 1, e.ctrlKey || e.metaKey); } } }, ['+'])]),
+        miss.length ? h('span', { class: 'mbadge', title: 'Falta: ' + miss.join(', ') + '. No jogo isso impediria; aqui é só um aviso.' }, ['!']) : null,
         s[6] ? h('span', { class: 'ybadge', title: 'Customização do YggIdle' }, ['Y']) : null,
         (d.nt || []).length && !s[6] ? h('span', { class: 'nbadge', title: 'Alterada no YggIdle' }, ['✎']) : null]);
       cell.addEventListener('mouseenter', function (e) {
@@ -1975,16 +2121,22 @@
     win.appendChild(gw);
     requestAnimationFrame(function () { drawLinks(gw, grid, tb, cells); });
     if (!window._skRz) { window._skRz = 1; window.addEventListener('resize', function () { if (tab === 'skills') drawTab(); }); }
+    var pend = skPending(), nMiss = 0; T.forEach(function (tb2, ti2) { tb2.sk.forEach(function (s2) { if (tLv(s2[0]) && skMissing(s2, ti2).length) nMiss++; }); });
     win.appendChild(h('div', { class: 'skfoot' }, [
-      h('span', { class: 'skpts' + (left ? '' : ' zero') }, ['Pontos de habilidade: ', h('b', null, [String(left)])]),
+      h('span', { class: 'skpts' + (left > 0 ? '' : left < 0 ? ' neg' : ' zero') }, ['Pontos disponíveis: ', h('b', null, [String(left)])]),
+      left < 0 ? h('span', { class: 'chip bad' }, [(-left) + ' ponto(s) a mais do que o jogo dá (só aviso)']) : null,
       used > tb.pts ? h('span', { class: 'chip' }, [(used - tb.pts) + ' ponto(s) vindos das classes seguintes']) : null,
-      !gate ? h('span', { class: 'chip bad' }, ['Complete a aba anterior (' + T.slice(0, skTab).map(function (x) { return x.n; }).join(', ') + ')']) : null,
+      !gate ? h('span', { class: 'chip warn' }, ['Aviso: a aba anterior (' + T.slice(0, skTab).map(function (x) { return x.n; }).join(', ') + ') ainda tem pontos']) : null,
+      nMiss ? h('span', { class: 'chip warn' }, [nMiss + ' habilidade(s) com pré-requisito faltando']) : null,
       h('span', { class: 'grow' }),
       h('span', { class: 'legend' }, [h('i', { class: 'lg y' }, ['Y']), 'habilidade do YggIdle ', h('i', { class: 'lg n' }, ['✎']), 'alterada ', h('i', { class: 'lg f' }), 'não gasta pontos']),
       h('button', { class: 'sm ghost', on: { click: function () { tb.sk.forEach(function (s) { delete b.tree[s[0]]; }); cascade(); refresh(true); } } }, ['Zerar aba']),
       h('button', { class: 'sm ghost', on: { click: function () { if (confirm('Zerar todas as habilidades?')) { b.tree = {}; refresh(true); } } } }, ['Zerar tudo'])]));
+    win.appendChild(h('div', { class: 'skconf' }, [pend ? h('small', { class: 'warn' }, [pend + ' habilidade(s) mudada(s) desde a última confirmação']) : h('small', { class: 'mut' }, ['Tudo confirmado']), h('span', { class: 'grow' }),
+      h('button', { class: 'sm', disabled: !pend, title: 'Volta para a árvore confirmada', on: { click: function () { var old = b.tree; b.tree = JSON.parse(skBase.t); Object.keys(old).concat(Object.keys(b.tree)).forEach(syncSim); refresh(true); } } }, ['Redefinir']),
+      h('button', { class: 'sm pri', disabled: !pend, title: 'Guarda a árvore atual como confirmada', on: { click: function () { skBase = { k: skBaseKey(), t: JSON.stringify(b.tree) }; toast('Habilidades confirmadas'); drawTab(); } } }, ['Confirmar'])]));
     t.appendChild(win);
-    t.appendChild(h('div', { class: 'tip', style: 'margin:-6px 0 14px' }, ['Árvore com os pré-requisitos e as mudanças publicadas na wiki do YggIdle (1ª classe 49 pontos, 2ª classe 69). Depois de gastar os 49 da 1ª classe, os pontos da 2ª também podem ir para a 1ª, como no jogo. As linhas mostram o que cada habilidade pede; o número é o nível exigido.']));
+    t.appendChild(h('div', { class: 'tip', style: 'margin:-6px 0 14px' }, ['Árvore com os pré-requisitos e as mudanças publicadas na wiki do YggIdle (1ª classe 49 pontos, 2ª classe 69). Depois de gastar os 49 da 1ª classe, os pontos da 2ª também podem ir para a 1ª, como no jogo. As linhas acendem quando as duas habilidades têm nível; o número é o nível exigido. O que falta para uma habilidade (pré-requisito, pontos ou a aba anterior) aparece como aviso (!), mas nunca impede.']));
     tabSkillsSim(t);
   }
   function tabSkillsSim(t) {
@@ -2063,7 +2215,7 @@
     var st = function (k, lab) { var bon = R[k] - (b.stats[k] || 1); return h('div', { class: 'aa' }, [h('span', null, [lab]), h('b', null, [String(b.stats[k] || 1)]), h('em', null, [bon ? '+' + bon : ''])]); };
     var sv = function (lab, v) { return h('div', { class: 'aa v' }, [h('span', null, [lab]), h('b', null, [v])]); };
     var crm = D.critMult(R, b);
-    var win = h('div', { class: 'rowin altA', style: '--lc:' + Y.lineColor(b.cls) }, [h('div', { class: 'rotitle' }, [h('span', null, ['Status']), h('small', null, ['ALT+A']), h('span', { class: 'grow' }), h('small', null, [fmt(R.ptsTotal - R.ptsUsed) + ' pontos livres'])]),
+    var win = h('div', { class: 'rowin altA', style: '--lc:' + Y.lineColor(b.cls) }, [h('div', { class: 'rotitle' }, [h('span', null, ['Status']), h('small', null, ['ALT+A']), h('span', { class: 'grow' }), h('small', { title: ptsUsedTxt() }, [(R.ptsUsedMax > R.ptsUsed ? 'até ' : '') + fmt(R.ptsTotal - R.ptsUsed) + ' pontos livres'])]),
       h('div', { class: 'aagrid' }, [
         h('div', { class: 'aacol' }, [st('str', 'FOR'), st('agi', 'AGI'), st('vit', 'VIT'), st('int', 'INT'), st('dex', 'DES'), st('luk', 'SOR')]),
         h('div', { class: 'aacol' }, [sv('ATQ', fmt(R.batk * 2) + ' + ' + fmt(R.wAtkBase + R.refAtk + R.equipAtk)), sv('ATQM', fmt(R.statusMatk) + ' + ' + fmt(R.matk - R.statusMatk)), sv('Precisão', fmt(R.hit)), sv('Crítico', fmt(R.critChance, 1)), sv('Dano crítico', fmt(crm, 2) + '×'), sv('Pós-conj.', fmt(-(R.afterCast || 0)) + '%')]),
@@ -2586,7 +2738,8 @@
   }
   var cView = null, cFind = '';
   var cDragNow = null;
-  function tabCaos(t) {
+  function tabCaos(t) { tabCaos0(t); if (!TM) t.appendChild(buildTreesCard()); }
+  function tabCaos0(t) {
     var pts = cPts(), F = ascFor(b), asc = CA.nodes.filter(function (n) { return n.t === 'ascensao' && cHas(n.i); }).length;
     var zeny = 0; Object.keys(b.caos.n).forEach(function (id) { if (CN[id]) zeny += CN[id].z || 0; });
     var c = h('div', { class: 'card caoshead' }, [h('div', { class: 'ch' }, [h('h3', null, ['Árvore do Caos']), h('span', { class: 'grow' }), zoneSel(),
@@ -2806,7 +2959,7 @@
   // ----- fórmulas do jogo -----
   function tabForm(t) {
     var F = [
-      ['Pontos de atributo', 0, ['Custo para subir um atributo de x para x+1: ⌊(x − 1) / 10⌋ + 2 (até 100); acima de 100: 4 × ⌊(x − 100) / 5⌋ + 16.', 'Atributos vão até 120 e o nível máximo é 175.', 'Total de pontos por nível: tabela de renewal do rAthena (servidor do YggIdle) + 52 para as transcendentais. Nível 99: 1.325; nível 175: 3.330 (expandidas: 1.273 e 3.278).', 'No YggIdle as classes básicas são as “T” (transcendentais): começam no nível 1 com 100 pontos e têm +25% de HP e SP. Classes expandidas começam com 48.'], function () { return 'Seus pontos: ' + R.ptsUsed + ' / ' + R.ptsTotal; }],
+      ['Pontos de atributo', 0, ['Custo para subir um atributo de x para x+1: ⌊(x − 1) / 10⌋ + 2 (até 100); de 100 a 119: 4 × ⌊(x − 100) / 5⌋ + 16; de 120 em diante: entre 32 e 36 por ponto (estimativa, o valor exato não é publicado).', 'Atributos vão até 130 e o nível máximo é 175.', 'Total de pontos por nível: tabela de renewal do rAthena (servidor do YggIdle) + 52 para as transcendentais. Nível 99: 1.325; nível 175: 3.330 (expandidas: 1.273 e 3.278).', 'No YggIdle as classes básicas são as “T” (transcendentais): começam no nível 1 com 100 pontos e têm +25% de HP e SP. Classes expandidas começam com 48.'], function () { return 'Seus pontos: ' + ptsUsedTxt(); }],
       ['Traços (4ª classe)', 1, ['Pontos de traço: (nível − 100) × 3 + 3.', 'P.ATQ = ⌊POD / 3⌋ + ⌊CON / 5⌋ · S.ATQM = ⌊FEI / 3⌋ + ⌊CON / 5⌋.', 'RES = STA + ⌊STA / 3⌋ × 5 · MRES = SAB + ⌊SAB / 3⌋ × 5.', 'H.PLUS = CRV · C.RATE = ⌊CRV / 3⌋.', 'No YggIdle os traços e os atributos de 4ª classe só valem no Mundo Sombrio, no Portal do Inferno e no Abismo de Ácido.'], function () { return 'P.ATQ ' + R.patk + ' · S.ATQM ' + R.smatk + ' · RES ' + R.res + ' · MRES ' + R.mres; }],
       ['ATQ de status', 0, ['Corpo a corpo: FOR + ⌊DES / 5⌋ + ⌊SOR / 3⌋ + ⌊nível / 4⌋ + 5 × POD.', 'À distância: troque FOR por DES (e DES por FOR).', 'No golpe, o ATQ de status conta em dobro e o ATQ da arma é multiplicado pelo ajuste de tamanho.'], function () { return 'ATQ de status: ' + R.batk; }],
       ['ATQM', 0, ['ATQM de status = INT + ⌊INT / 2⌋ + ⌊DES / 5⌋ + ⌊SOR / 3⌋ + ⌊nível / 4⌋ + 5 × FEI.', 'ATQM total = (status + arma + refino + equipamentos) × (1 + ATQM% / 100).'], function () { return 'ATQM: ' + R.matk; }],
@@ -3043,6 +3196,351 @@
     t.appendChild(h('div', { class: 'tbar' }, [q, bar])); t.appendChild(body); drawBar(); fill();
   }
   function tutCount(cls) { return DEST.filter(function (d) { return d.cls === cls; }).length; }
+
+  // ---------- página Árvores: Árvore do Caos, Bênçãos de Freya e Influência de Marabô da conta, com presets ----------
+  // Só simulação. A marcação da conta fica neste navegador; cada build também guarda a sua (caos, freya, marabo).
+  var TK = 'yggplanner.trees', TM = null, PRESET_MAX = 50;
+  var FR = Y.freya || { trees: [], nodes: [], edges: [], boxes: {}, perTree: {}, zeny: {}, caos1: {}, caosStep: {}, tetos: {}, esc: 100 };
+  var MB = Y.marabo || { nodes: [], efeitos: [], zeny: [], raiz: 1, esc: 100 };
+  var FRN = {}, FRT = {}, MBN = {};
+  FR.nodes.forEach(function (n) { FRN[n.i] = n; (FRT[n.a] = FRT[n.a] || []).push(n); });
+  MB.nodes.forEach(function (n) { MBN[n.i] = n; });
+  var TKIND = { caos: 'Árvore do Caos', freya: 'Bênçãos de Freya', marabo: 'Influência de Marabô' };
+  function acctGet() {
+    var o; try { o = JSON.parse(localStorage.getItem(TK) || '{}') || {}; } catch (e) { o = {}; }
+    o.caos = o.caos || {}; o.caos.cur = Object.assign({ n: {}, side: 'yang', jw: [], yy: 0 }, o.caos.cur || {}); o.caos.presets = o.caos.presets || [];
+    ['freya', 'marabo'].forEach(function (k) { o[k] = o[k] || {}; o[k].cur = Array.isArray(o[k].cur) ? o[k].cur : []; o[k].presets = o[k].presets || []; });
+    o.view = TKIND[o.view] ? o.view : 'caos'; o.ft = o.ft || 'manipulacao';
+    return o;
+  }
+  var ACC = acctGet();
+  function acctSave() { try { localStorage.setItem(TK, JSON.stringify(ACC)); } catch (e) { toast('Não foi possível salvar as árvores (armazenamento cheio?)'); } }
+  function setOf(a) { var o = {}; (a || []).forEach(function (i) { o[i] = 1; }); return o; }
+  function idsOf(o) { return Object.keys(o).filter(function (k) { return o[k]; }).map(Number).sort(function (a, c) { return a - c; }); }
+
+  // ----- Bênçãos de Freya: regras do jogo (entrada, vizinho marcado, nós exigidos e o último nó que pede a bênção inteira) -----
+  function frBlocked(n, U) {
+    if (n.u) { var f = FRT[n.a].filter(function (o) { return o.i !== n.i && !U[o.i]; }).length; if (f) return 'Último nó: faltam ' + f + ' nós desta bênção'; }
+    if (!n.en && !n.vz.some(function (v) { return U[v]; })) return 'Precisa de um nó vizinho marcado';
+    var rq = (n.rq || []).filter(function (r) { return !U[r]; }); if (rq.length) return 'Precisa de: ' + rq.map(function (r) { return (FRN[r] || {}).n; }).join(', ');
+    return null;
+  }
+  function frPrune(U) {
+    for (;;) {
+      var reach = {}, q = [];
+      Object.keys(U).forEach(function (id) { if (U[id] && FRN[id] && FRN[id].en) { reach[id] = 1; q.push(+id); } });
+      for (var i = 0; i < q.length; i++) FRN[q[i]].vz.forEach(function (v) { if (U[v] && !reach[v]) { reach[v] = 1; q.push(v); } });
+      var out = 0;
+      Object.keys(U).forEach(function (id) {
+        var n = FRN[id]; if (!U[id]) return;
+        var ok = n && reach[id] && (n.rq || []).every(function (r) { return U[r]; }) && (!n.u || FRT[n.a].every(function (o) { return o.i === n.i || U[o.i]; }));
+        if (!ok) { delete U[id]; out++; }
+      });
+      if (!out) return U;
+    }
+  }
+  // menor caminho até um nó (passando por vizinhos, nunca pelo último nó), depois os nós exigidos; devolve a ordem de compra
+  function frPath(target, U) {
+    var W = Object.assign({}, U), add = [], pend = [target];
+    for (var k = 0; k < pend.length && k < 400; k++) {
+      var id = pend[k]; if (W[id]) continue;
+      var prev = {}, q = [], found = null;
+      FR.nodes.forEach(function (n) { if (W[n.i]) { prev[n.i] = 0; q.push(n.i); } });
+      FR.nodes.forEach(function (n) { if (n.en && !W[n.i] && prev[n.i] == null) { prev[n.i] = -1; q.push(n.i); } });
+      for (var i = 0; i < q.length && !found; i++) {
+        var c = q[i]; if (c === id) { found = c; break; }
+        if (!W[c] && FRN[c].u && c !== id) continue;
+        FRN[c].vz.forEach(function (v) { if (prev[v] == null && (!FRN[v].u || v === id)) { prev[v] = c; q.push(v); } });
+      }
+      if (prev[id] == null) return null;
+      var path = [], c2 = id; while (c2 > 0 && !W[c2]) { path.unshift(c2); c2 = prev[c2]; }
+      path.forEach(function (p) { W[p] = 1; add.push(p); var n = FRN[p]; (n.rq || []).forEach(function (r) { if (!W[r]) pend.push(r); }); if (n.u) FRT[n.a].forEach(function (o) { if (!W[o.i]) pend.push(o.i); }); });
+    }
+    // ordem válida de compra
+    var cur = Object.assign({}, U), rest = add.slice(), ord = [];
+    while (rest.length) {
+      var j = -1; for (var x = 0; x < rest.length; x++) if (!frBlocked(FRN[rest[x]], cur)) { j = x; break; }
+      if (j < 0) return null;
+      cur[rest[j]] = 1; ord.push(rest.splice(j, 1)[0]);
+    }
+    return ord;
+  }
+  function frCost(ids) {
+    var cnt = {}, z = 0, c = 0; ids.forEach(function (i) { var n = FRN[i]; if (n) cnt[n.a] = (cnt[n.a] || 0) + 1; });
+    Object.keys(cnt).forEach(function (k) { for (var j = 1; j <= cnt[k]; j++) { z += (FR.zeny[k] || [])[j - 1] || 0; c += ((FR.caos1[k] || 0) + (FR.caosStep[k] || 0) * (j - 1)) * (FR.esc || 100); } });
+    return { cnt: cnt, zeny: z, caos: c, n: ids.length };
+  }
+  var FRE = { 1: 'caos', 2: 'severa', 3: 'refino', 4: 'teto', 5: 'ascensao', 6: 'joia', 7: 'bencao', 8: 'chave', 9: 'chaveBoss', 10: 'amn', 11: 'amnBoss', 12: 'yingYangBoss' };
+  var FRL = [['caos', 'Experiência do Caos', 100, '%', 'caosCentPct'], ['severa', 'Chance de dano grave no refino', 1, '%', 'severaPct', '−'], ['refino', 'Chance de refino acima do +15', 100, ' ponto(s)', 'refinoCentPp'],
+    ['teto', 'Bênção do Ferreiro vale até', 0, '', null, '+'], ['joia:guardiao', 'Drop da Joia Guardião de Yggdrasil', 10000, '%', 'joiaPpm'], ['joia:sombra', 'Drop da Joia Sombra de Yggdrasil', 10000, '%', 'joiaPpm'],
+    ['joia:instinto', 'Drop da Joia Instinto de Yggdrasil', 10000, '%', 'joiaPpm'], ['joia:magica', 'Drop da Joia Mágica de Yggdrasil', 10000, '%', 'joiaPpm'], ['bencao', 'Linha da Bênção de Freya', 1, '%', 'bencaoLinhaPct'],
+    ['chave', 'Drop de Chave em monstro comum (Sombrio, Inferno, Abismo)', 10000, '%', 'chavePpm'], ['amn', 'Drop da Chave Divina em monstro comum', 10000, '%', 'amnPpm'],
+    ['ascensao', 'Drop da Runa da Ascensão em chefe', 10000, '%', 'ascensaoPpm'], ['chaveBoss', 'Drop de Chave em chefe', 10000, '%', 'chaveBossPpm'], ['amnBoss', 'Drop da Chave Divina em chefe', 10000, '%', 'amnBossPpm'],
+    ['yingYangBoss', 'Drop da Joia Ying Yang em chefe', 10000, '%', 'yingyangBossPpm']];
+  function frBonus(ids) {
+    var s = {}, teto = FR.tetoBase || 15;
+    ids.forEach(function (i) { var n = FRN[i]; if (!n) return; var k = FRE[n.e]; if (k === 'teto') teto = Math.max(teto, n.v); else { if (k === 'joia') k = 'joia:' + n.j; s[k] = (s[k] || 0) + n.v; } });
+    var T = FR.tetos || {}; FRL.forEach(function (l) { if (l[4] && T[l[4]] != null && s[l[0]] != null) s[l[0]] = Math.min(s[l[0]], T[l[4]]); });
+    s.teto = teto; return s;
+  }
+  // ----- Influência de Marabô: cada nó pede o nó anterior (ou o alternativo); pares de chefe são exclusivos -----
+  function mbLiga(p, U) { return p === MB.raiz || !!U[p] || !!(MBN[p] && MBN[p].ex && U[MBN[p].ex]); }
+  function mbBlocked(n, U) {
+    if (n.i === MB.raiz) return null;
+    if (n.ex && U[n.ex]) return 'Exclusivo com ' + (MBN[n.ex] || {}).n + ' (escolha um dos dois)';
+    if (!(mbLiga(n.p, U) || (n.po && mbLiga(n.po, U)))) return 'Precisa de ' + ((MBN[n.p] || {}).n || 'nó anterior') + (n.po ? ' ou ' + (MBN[n.po] || {}).n : '');
+    return null;
+  }
+  function mbPrune(U) {
+    for (;;) { var out = 0; Object.keys(U).forEach(function (id) { var n = MBN[id]; if (U[id] && (!n || +id === MB.raiz || mbBlocked(n, U))) { delete U[id]; out++; } }); if (!out) return U; }
+  }
+  function mbPath(target, U) {
+    var list = [], cur = target, W = Object.assign({}, U);
+    for (var k = 0; k < 400 && cur && cur !== MB.raiz && !W[cur]; k++) {
+      var n = MBN[cur]; if (!n) return null;
+      if (n.ex && W[n.ex]) return null;
+      list.unshift(cur);
+      if (mbLiga(n.p, W) || (n.po && mbLiga(n.po, W))) break;
+      cur = n.p;
+    }
+    return list;
+  }
+  function mbCost(ids) {
+    var k = ids.filter(function (i) { return i !== MB.raiz; }).length, z = 0, c = 0;
+    for (var j = 1; j <= k; j++) { z += MB.zeny[j - 1] || 0; c += (MB.caos1 + MB.caosStep * (j - 1)) * (MB.esc || 100); }
+    return { n: k, zeny: z, caos: c };
+  }
+  var MBE = {}; MB.efeitos.forEach(function (e) { MBE[e.id] = e; });
+  var MBL = {}; MB.nodes.forEach(function (n) { if (n.e && !MBL[n.e]) MBL[n.e] = n.d.replace(/^[+-]?[\d.,]+%?\s*(de\s)?/, ''); });
+  function mbBonus(ids) {
+    var s = {}; ids.forEach(function (i) { var n = MBN[i]; if (n && n.e) s[n.e] = (s[n.e] || 0) + n.v; });
+    Object.keys(s).forEach(function (k) { var e = MBE[k]; if (e) s[k] = Math.min(s[k], e.teto); });
+    return s;
+  }
+  function mbFmt(e, v) { return e.unidade === 'flag' ? '✓' : e.unidade === 'pts' ? '+' + v : (e.id === 5 ? '−' : '+') + fmt(v / 100, 2) + '%'; }
+  // Marabô na build: resistências a Fogo, Água, Vento e Terra valem no Inferno e no Abismo
+  var MBRES = { 6: 'Fogo', 7: 'Água', 8: 'Vento', 9: 'Terra' };
+  E.hooks.push(function (bb, B, notes, add) {
+    var z = bb.opt && bb.opt.zone2; if (!bb.marabo || !bb.marabo.length) return;
+    var s = mbBonus(bb.marabo);
+    Object.keys(MBRES).forEach(function (k) { if (!s[k]) return; if (z === 'inferno' || z === 'abismo') add(B, 'resEle:' + MBRES[k], s[k] / 100); else notes.push({ src: 'Influência de Marabô', t: 'Resistência a ' + MBRES[k] + ' +' + fmt(s[k] / 100, 1) + '% (só no Inferno e no Abismo)', on: false }); });
+  });
+
+  // ----- mapa genérico (SVG com zoom e arrasto) usado por Freya e Marabô -----
+  var tView = {};
+  function treeMap(key, nodes, edges, box, st) {
+    var NS = 'http://www.w3.org/2000/svg';
+    function S(tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); return e; }
+    var V0 = { x: box.x - 30, y: box.y - 30, w: box.w + 60, h: box.h + 60 };
+    if (!tView[key]) tView[key] = Object.assign({}, V0);
+    var V = tView[key], svg = S('svg', { class: 'tmap', viewBox: [V.x, V.y, V.w, V.h].join(' ') });
+    function setVB() { svg.setAttribute('viewBox', [V.x, V.y, V.w, V.h].join(' ')); }
+    var gE = S('g'), gN = S('g'); svg.appendChild(gE); svg.appendChild(gN);
+    edges.forEach(function (ed) {
+      var a = st.byId[ed[0]], z = st.byId[ed[1]]; if (!a || !z) return;
+      var sa = st.state(a), sz = st.state(z), on = (sa === 'on' || sa === 'root') && (sz === 'on' || sz === 'root');
+      var av = !on && ((sa === 'on' || sa === 'root') && sz === 'av' || (sz === 'on' || sz === 'root') && sa === 'av');
+      gE.appendChild(S('line', { x1: a.x, y1: a.y, x2: z.x, y2: z.y, class: 'te' + (on ? ' on' : av ? ' av' : '') + (ed[2] === 'alt' ? ' alt' : ''), style: on ? 'stroke:' + st.color(z) : '' }));
+    });
+    nodes.forEach(function (n) {
+      var s = st.state(n), r = st.size(n), col = st.color(n);
+      var g = S('g', { class: 'tn ' + s, transform: 'translate(' + n.x + ' ' + n.y + ')' });
+      if (st.shape(n) === 'd') g.appendChild(S('rect', { x: -r, y: -r, width: r * 2, height: r * 2, transform: 'rotate(45)', style: '--c:' + col }));
+      else g.appendChild(S('circle', { r: r, style: '--c:' + col }));
+      if (st.label && st.label(n)) { var tx = S('text', { y: r + 9, class: 'tlab' }); tx.textContent = st.label(n); g.appendChild(tx); }
+      g.addEventListener('click', function (e) { if (drag && drag.moved) return; e.stopPropagation(); hideTip(); st.click(n); });
+      g.addEventListener('mouseenter', function (e) { showTip(e, st.tip(n)); });
+      g.addEventListener('mousemove', moveTip); g.addEventListener('mouseleave', hideTip);
+      gN.appendChild(g);
+    });
+    var drag = null;
+    svg.addEventListener('wheel', function (e) {
+      e.preventDefault(); var f = e.deltaY > 0 ? 1.15 : 1 / 1.15, rc = svg.getBoundingClientRect();
+      var px = V.x + (e.clientX - rc.left) / rc.width * V.w, py = V.y + (e.clientY - rc.top) / rc.height * V.h;
+      V.w *= f; V.h *= f; V.x = px - (px - V.x) * f; V.y = py - (py - V.y) * f; setVB();
+    }, { passive: false });
+    svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, vx: V.x, vy: V.y, moved: false }; });
+    svg.addEventListener('pointermove', function (e) {
+      if (!drag) return; var rc = svg.getBoundingClientRect(); if (!rc.width) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; try { svg.setPointerCapture(e.pointerId); } catch (x) { } }
+      if (drag.moved) { V.x = drag.vx - dx / rc.width * V.w; V.y = drag.vy - dy / rc.height * V.h; setVB(); }
+    });
+    function endDrag() { setTimeout(function () { drag = null; }, 0); }
+    svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag); svg.addEventListener('pointerleave', function () { if (drag && !drag.moved) drag = null; });
+    var tools = h('div', { class: 'tmtools' }, [
+      h('button', { class: 'sm', title: 'Aproximar', on: { click: function () { V.x += V.w * .15; V.y += V.h * .15; V.w *= .7; V.h *= .7; setVB(); } } }, ['+']),
+      h('button', { class: 'sm', title: 'Afastar', on: { click: function () { V.x -= V.w * .2; V.y -= V.h * .2; V.w *= 1.4; V.h *= 1.4; setVB(); } } }, ['−']),
+      h('button', { class: 'sm', title: 'Centralizar', on: { click: function () { Object.assign(V, V0); setVB(); } } }, ['⌂'])]);
+    return h('div', { class: 'tmwrap' }, [svg, tools]);
+  }
+  function tipBox(n, extra) { return h('div', null, [h('b', null, [n.n]), h('div', null, [n.d])].concat(extra || [])); }
+
+  // ----- editores (Freya e Marabô) sobre uma lista de ids; onChange recebe a lista nova -----
+  function freyaEditor(ids, onChange) {
+    var U = setOf(ids), wrap = h('div');
+    var tk = ACC.ft && FRT[ACC.ft] ? ACC.ft : (FR.trees[0] || {}).k, cost = frCost(ids);
+    wrap.appendChild(h('div', { class: 'seg2 ftabs' }, FR.trees.map(function (tr) {
+      var n = cost.cnt[tr.k] || 0;
+      return h('button', { class: tk === tr.k ? 'on' : '', style: '--fc:' + tr.cor, on: { click: function () { ACC.ft = tr.k; acctSave(); drawTreesPage(); } } }, [tr.n, h('small', null, [' ' + n + '/' + (FR.perTree[tr.k] || 0)])]);
+    })));
+    var tr = FR.trees.filter(function (x) { return x.k === tk; })[0] || {};
+    wrap.appendChild(h('div', { class: 'tip' }, [h('i', null, [tr.lore || '']), ' · Clique num nó para marcar (um nó bloqueado traz o caminho mais curto junto) · clique num marcado para desmarcar (o que ficar solto sai junto) · roda do mouse: zoom · arrastar: mover.']));
+    var nodes = FRT[tk] || [], box = FR.boxes[tk] || { x: -400, y: -400, w: 800, h: 800 };
+    var inT = {}; nodes.forEach(function (n) { inT[n.i] = 1; });
+    var edges = (FR.edges || []).filter(function (e) { return inT[e[0]] && inT[e[1]]; });
+    var SZ = { pequeno: 7, notavel: 12, grande: 15, centro: 20 };
+    wrap.appendChild(treeMap('fr-' + tk, nodes, edges, box, {
+      byId: FRN, size: function (n) { return SZ[n.nv] || 7; }, color: function () { return tr.cor || '#e8c477'; }, shape: function (n) { return n.j && n.nv === 'notavel' ? 'd' : 'c'; },
+      label: function (n) { return n.u ? '+18/+19' : FRE[n.e] === 'teto' ? '+' + n.v : ''; },
+      state: function (n) { return U[n.i] ? 'on' : frBlocked(n, U) ? 'off' : 'av'; },
+      tip: function (n) { var bl = !U[n.i] && frBlocked(n, U); return tipBox(n, [bl ? h('div', { class: 'warn tip' }, [bl]) : null, h('div', { class: 'tip', style: 'opacity:.7' }, [U[n.i] ? 'Clique para desmarcar' : bl ? 'Clique para marcar o caminho até aqui' : 'Clique para marcar'])]); },
+      click: function (n) {
+        if (U[n.i]) { delete U[n.i]; var before = Object.keys(U).length; frPrune(U); var rm = before - Object.keys(U).length; onChange(idsOf(U)); if (rm) toast(rm + ' nó(s) soltos desmarcados junto'); return; }
+        var bl = frBlocked(n, U);
+        if (!bl) { U[n.i] = 1; onChange(idsOf(U)); return; }
+        var p = frPath(n.i, U); if (!p) { toast(bl); return; }
+        p.forEach(function (i) { U[i] = 1; }); onChange(idsOf(U)); if (p.length > 1) toast(p.length + ' nós marcados (caminho até ' + n.n + ')');
+      }
+    }));
+    return wrap;
+  }
+  function freyaSummary(ids) {
+    var c = frCost(ids), s = frBonus(ids);
+    var k = h('div', { class: 'kpis' }, [kpi('Nós', c.n + ' / ' + FR.nodes.length)].concat(FR.trees.map(function (tr) { return kpi(tr.n.replace('Bênção d', 'B. d'), (c.cnt[tr.k] || 0) + ' / ' + (FR.perTree[tr.k] || 0)); }))
+      .concat([kpi('Zeny', fmt(c.zeny)), kpi('Exp. do Caos', fmt(c.caos)), kpi('Bênçãos ou pontos livres', fmt(c.n))]));
+    var bl = h('div', { class: 'card' }, [h('h3', null, ['O que a marcação dá'])]);
+    var any = false;
+    FRL.forEach(function (l) {
+      var v = s[l[0]]; if (l[0] === 'teto') { if (v === (FR.tetoBase || 15)) return; } else if (!v) return;
+      any = true; bl.appendChild(h('div', { class: 'kv calc' }, [h('span', null, [l[1]]), h('b', null, [(l[5] || '+') + (l[2] ? fmt(v / l[2], 4) : v) + l[3]])]));
+    });
+    if (!any) bl.appendChild(h('div', { class: 'mut' }, ['Nenhum nó marcado.']));
+    bl.appendChild(h('div', { class: 'tip' }, ['Bônus de conta: EXP do Caos, refino e drops. Não mudam os atributos da build. Já com os tetos do jogo. Custo: cada nó de uma bênção custa mais que o anterior (Zeny e Experiência do Caos), e cada nó gasta uma Bênção de Freya ou um ponto livre.']));
+    return [h('div', { class: 'card' }, [k]), bl];
+  }
+  function maraboEditor(ids, onChange) {
+    var U = setOf(ids), wrap = h('div');
+    wrap.appendChild(h('div', { class: 'tip' }, ['A Raiz de Marabô é grátis. Cada nó pede o anterior; os chefes vêm em pares exclusivos (escolha um de cada par). Clique num nó bloqueado para marcar o caminho até ele. Roda do mouse: zoom · arrastar: mover.']));
+    var edges = [];
+    MB.nodes.forEach(function (n) { if (n.p && MBN[n.p]) edges.push([n.p, n.i]); if (n.po && MBN[n.po]) edges.push([n.po, n.i, 'alt']); });
+    var FAM = { P: '#6fc3d8', F: '#c46be0', R: '#e0b84e', H: '#6fc3d8', X1: '#6fc3d8', X2: '#6fc3d8', Y1: '#c46be0', Y2: '#c46be0', Z1: '#e0b84e', Z2: '#e0b84e', CP: '#6fc3d8', CF: '#c46be0', CR: '#e0b84e', D: '#e8c477', RZ: '#e58b7a' };
+    var SZ = { raiz: 14, pequeno: 3.6, notavel: 6.5, chefe: 9, drop: 5.5, abrir: 7 };
+    var xs = MB.nodes.map(function (n) { return n.x; }), ys = MB.nodes.map(function (n) { return n.y; });
+    var box = { x: Math.min.apply(null, xs), y: Math.min.apply(null, ys), w: Math.max.apply(null, xs) - Math.min.apply(null, xs), h: Math.max.apply(null, ys) - Math.min.apply(null, ys) };
+    wrap.appendChild(treeMap('mb', MB.nodes, edges, box, {
+      byId: MBN, size: function (n) { return SZ[n.nv] || 4; }, color: function (n) { var f = n.fa || ''; return FAM[f] || FAM[f[0]] || (/^(RES|PELE)/.test(f) ? '#e58b7a' : '#9fd39a'); },
+      shape: function (n) { return n.nv === 'chefe' || n.nv === 'drop' ? 'd' : 'c'; }, label: function (n) { return n.nv === 'chefe' ? n.n : ''; },
+      state: function (n) { return n.i === MB.raiz ? 'root' : U[n.i] ? 'on' : mbBlocked(n, U) ? 'off' : 'av'; },
+      tip: function (n) { var bl = n.i !== MB.raiz && !U[n.i] && mbBlocked(n, U); return tipBox(n, [bl ? h('div', { class: 'warn tip' }, [bl]) : null]); },
+      click: function (n) {
+        if (n.i === MB.raiz) return;
+        if (U[n.i]) { delete U[n.i]; var before = Object.keys(U).length; mbPrune(U); var rm = before - Object.keys(U).length; onChange(idsOf(U)); if (rm) toast(rm + ' nó(s) soltos desmarcados junto'); return; }
+        var bl = mbBlocked(n, U); if (!bl) { U[n.i] = 1; onChange(idsOf(U)); return; }
+        var p = mbPath(n.i, U); if (!p || !p.length) { toast(bl); return; }
+        p.forEach(function (i) { U[i] = 1; }); mbPrune(U); onChange(idsOf(U)); if (p.length > 1) toast(p.length + ' nós marcados (caminho até ' + n.n + ')');
+      }
+    }));
+    return wrap;
+  }
+  function maraboSummary(ids) {
+    var c = mbCost(ids), s = mbBonus(ids);
+    var k = h('div', { class: 'card' }, [h('div', { class: 'kpis' }, [kpi('Nós', c.n + ' / ' + MB.max), kpi('Zeny', fmt(c.zeny)), kpi('Exp. do Caos', fmt(c.caos))])]);
+    var bl = h('div', { class: 'card' }, [h('h3', null, ['O que a marcação dá'])]), any = false;
+    MB.efeitos.forEach(function (e) { var v = s[e.id]; if (!v) return; any = true; bl.appendChild(h('div', { class: 'kv' + (MBRES[e.id] ? ' calc' : '') }, [h('span', null, [MBL[e.id] || e.chave]), h('b', null, [mbFmt(e, v)])])); });
+    if (!any) bl.appendChild(h('div', { class: 'mut' }, ['Nenhum nó marcado.']));
+    bl.appendChild(h('div', { class: 'tip' }, ['Em dourado: entra no cálculo da build (resistências, só no Inferno e no Abismo). Os demais são das mecânicas do Inferno (Prisão Caótica, Fenda de Marabô e Relicário). Já com os tetos do jogo.']));
+    return [k, bl];
+  }
+
+  // ----- presets e ligação com as builds -----
+  function treeData(kind) { return kind === 'caos' ? ACC.caos.cur : ACC[kind].cur; }
+  function treeEmpty(kind, d) { return kind === 'caos' ? !caosAny({ caos: d }) : !(d || []).length; }
+  function treeCount(kind, d) { return kind === 'caos' ? Object.keys((d || {}).n || {}).length : (d || []).length; }
+  function buildTree(bb, kind) { return kind === 'caos' ? cl(bb.caos) : cl(bb[kind] || []); }
+  function buildTargets() {
+    var lib = libGet(), out = [{ id: '', n: 'Build atual: ' + ((TM ? TM.realB : b).name || 'Sem nome') }];
+    Object.keys(lib).sort(function (a, c) { return lib[c].ts - lib[a].ts; }).forEach(function (id) { if (id !== curId) out.push({ id: id, n: lib[id].name + ' (' + ((Y.classById[lib[id].cls] || {}).n || '?') + ' · Nv ' + lib[id].lv + ')' }); });
+    return out;
+  }
+  function setTree(kind, d) { if (kind === 'caos') { ACC.caos.cur = d; if (TM && TM.kind === 'caos') b.caos = ACC.caos.cur; } else ACC[kind].cur = d; acctSave(); }
+  function presetBar(kind) {
+    var P = ACC[kind].presets, cur = treeData(kind);
+    var sel = h('select', { class: 'psel' }, [h('option', { value: '' }, [P.length ? 'Presets (' + P.length + '/' + PRESET_MAX + ')…' : 'Nenhum preset salvo'])].concat(P.map(function (p, i) { return h('option', { value: i }, [p.n + ' · ' + treeCount(kind, p.d) + ' nó(s)']); })));
+    function pick() { var i = sel.value; if (i === '') { toast('Escolha um preset'); return null; } return P[+i]; }
+    function bt(lbl, tip, fn, cls) { return h('button', { class: 'sm ' + (cls || ''), title: tip, on: { click: fn } }, [lbl]); }
+    var tg = h('select', { class: 'bsel' }, buildTargets().map(function (o) { return h('option', { value: o.id }, [o.n]); }));
+    return h('div', { class: 'card tpre' }, [
+      h('div', { class: 'row' }, [h('b', null, ['Presets']), sel,
+        bt('Abrir', 'Coloca o preset na marcação acima', function () { var p = pick(); if (!p) return; if (!treeEmpty(kind, cur) && !confirm('Trocar a marcação atual pelo preset “' + p.n + '”?')) return; setTree(kind, cl(p.d)); drawTreesPage(); }),
+        bt('Salvar como novo', 'Guarda a marcação acima como um preset novo', function () { if (P.length >= PRESET_MAX) { toast('Limite de ' + PRESET_MAX + ' presets nesta árvore'); return; } var n = prompt('Nome do preset:', ''); if (n === null) return; P.push({ n: n.trim() || 'Preset ' + (P.length + 1), d: cl(cur), ts: Date.now() }); acctSave(); drawTreesPage(); toast('Preset salvo'); }, 'pri'),
+        bt('Atualizar', 'Substitui o preset escolhido pela marcação acima', function () { var p = pick(); if (!p || !confirm('Substituir o preset “' + p.n + '” pela marcação atual?')) return; p.d = cl(cur); p.ts = Date.now(); acctSave(); drawTreesPage(); toast('Preset atualizado'); }),
+        bt('Renomear', '', function () { var p = pick(); if (!p) return; var n = prompt('Novo nome:', p.n); if (n === null) return; p.n = n.trim() || p.n; acctSave(); drawTreesPage(); }),
+        bt('Apagar', '', function () { var p = pick(); if (!p || !confirm('Apagar o preset “' + p.n + '”? Não dá para desfazer.')) return; P.splice(+sel.value, 1); acctSave(); drawTreesPage(); }, 'ghost')]),
+      h('div', { class: 'row' }, [h('b', null, ['Builds']), tg,
+        bt('Copiar da build para um preset', 'Cria um preset com a marcação desta árvore guardada na build escolhida', function () {
+          if (P.length >= PRESET_MAX) { toast('Limite de ' + PRESET_MAX + ' presets nesta árvore'); return; }
+          var src = tg.value ? (libGet()[tg.value] || {}).b : (TM ? TM.realB : b); if (!src) return; src = ensure(cl(src));
+          var d = buildTree(src, kind); if (treeEmpty(kind, d)) { toast('Essa build não tem nada marcado em ' + TKIND[kind]); return; }
+          var n = prompt('Nome do preset:', src.name || ''); if (n === null) return; P.push({ n: n.trim() || src.name || 'Preset', d: d, ts: Date.now() }); acctSave(); drawTreesPage(); toast('Preset criado a partir da build');
+        }),
+        bt('Usar o preset na build', 'Troca a marcação desta árvore na build escolhida pelo preset (pergunta antes)', function () {
+          var p = pick(); if (!p) return; var lbl = tg.options[tg.selectedIndex].textContent;
+          if (!confirm('Usar o preset “' + p.n + '” em ' + TKIND[kind] + ' de “' + lbl + '”? A marcação dessa árvore na build será substituída.')) return;
+          var d = cl(p.d);
+          if (!tg.value) { var rb = TM ? TM.realB : b; if (kind === 'caos') rb.caos = Object.assign({ n: {}, side: 'yang', jw: [], yy: 0 }, d); else rb[kind] = d; try { localStorage.setItem(LS, JSON.stringify(rb)); } catch (e) { } }
+          else { var lib = libGet(), e2 = lib[tg.value]; if (!e2) return; if (kind === 'caos') e2.b.caos = Object.assign({ n: {}, side: 'yang', jw: [], yy: 0 }, d); else e2.b[kind] = d; e2.ts = Date.now(); libSet(lib); }
+          toast('Preset aplicado na build');
+        })]),
+      h('div', { class: 'tip' }, ['Até ' + PRESET_MAX + ' presets por árvore, guardados neste navegador. A marcação acima é a da sua conta (separada das builds).'])]);
+  }
+  function drawTreesPage() {
+    var pg = $('#treesPage'); if (!pg) return;
+    var kind = ACC.view; pg.innerHTML = ''; hideTip();
+    if (TM && TM.kind !== kind) leaveCaosShadow();
+    pg.appendChild(h('div', { class: 'thead' }, [h('button', { class: 'ghost', on: { click: closeTrees } }, ['← Voltar para a build']), h('h2', null, ['Árvores da conta']), h('span', { class: 'grow' }),
+      h('span', { class: 'chip warn' }, ['Só simulação: nada é comprado no jogo'])]));
+    pg.appendChild(h('nav', { class: 'tabs ttabs' }, Object.keys(TKIND).map(function (k) { var d = treeData(k); return h('button', { class: k === kind ? 'on' : '', on: { click: function () { ACC.view = k; acctSave(); drawTreesPage(); } } }, [TKIND[k], h('small', null, [' ' + treeCount(k, d)])]); })));
+    pg.appendChild(presetBar(kind));
+    var body = h('div', { class: 'tbody' }); pg.appendChild(body);
+    if (kind === 'caos') { enterCaosShadow(); tabCaos(body); return; }
+    var ids = treeData(kind);
+    function upd(nw) { setTree(kind, nw); drawTreesPage(); }
+    var top = h('div', { class: 'card' }, [h('div', { class: 'ch' }, [h('h3', null, [TKIND[kind]]), h('span', { class: 'grow' }),
+      h('button', { class: 'sm ghost', on: { click: function () { if (confirm('Desmarcar tudo em ' + TKIND[kind] + '?')) upd([]); } } }, ['Desmarcar tudo'])])]);
+    top.appendChild(kind === 'freya' ? freyaEditor(ids, upd) : maraboEditor(ids, upd));
+    body.appendChild(top);
+    var cols = h('div', { class: 'gcols' }); (kind === 'freya' ? freyaSummary(ids) : maraboSummary(ids)).forEach(function (x) { cols.appendChild(x); }); body.appendChild(cols);
+  }
+  // a Árvore do Caos reaproveita o editor da build: enquanto a página está aberta, "b" vira uma cópia com o Caos da conta
+  function enterCaosShadow() {
+    if (TM && TM.kind === 'caos') { b.caos = ACC.caos.cur; recompute(); return; }
+    var real = TM ? TM.realB : b, sh = cl(real); sh.stage = 2; sh.stages = {}; sh.caos = ACC.caos.cur;
+    TM = { kind: 'caos', realB: real }; b = sh; recompute();
+  }
+  function leaveCaosShadow() { if (TM && TM.kind === 'caos') { b = TM.realB; TM = { kind: 'other', realB: b }; recompute(); } }
+  function openTrees() {
+    if ($('#treesPage')) return;
+    TM = { kind: 'other', realB: b };
+    document.querySelector('main.layout').style.display = 'none';
+    var pg = h('section', { id: 'treesPage', class: 'treespage' }); document.querySelector('main.layout').insertAdjacentElement('afterend', pg);
+    $('#btnTrees').classList.add('on'); drawTreesPage(); window.scrollTo(0, 0);
+  }
+  function closeTrees() {
+    if (TM && TM.kind === 'caos') ACC.caos.cur = b.caos;
+    acctSave();
+    if (TM) b = TM.realB; TM = null;
+    var pg = $('#treesPage'); if (pg) pg.remove(); hideTip();
+    document.querySelector('main.layout').style.display = ''; $('#btnTrees').classList.remove('on');
+    refresh(true);
+  }
+  // cartão na aba Árvore do Caos da build: Freya e Marabô da build
+  function buildTreesCard() {
+    var nf = (b.freya || []).length, nm = (b.marabo || []).length;
+    return h('div', { class: 'card' }, [h('div', { class: 'ch' }, [h('h3', null, ['Freya e Marabô desta build']), h('span', { class: 'grow' }), h('button', { class: 'sm', on: { click: openTrees } }, ['Abrir Árvores'])]),
+      h('div', { class: 'row' }, [h('span', { class: 'chip' }, ['Bênçãos de Freya: ' + nf + ' nó(s)']), h('span', { class: 'chip' }, ['Influência de Marabô: ' + nm + ' nó(s)'])]),
+      h('div', { class: 'tip' }, ['Planeje na página Árvores e use “Usar o preset na build” para trazer a marcação. As resistências da Influência de Marabô entram nos status no Inferno e no Abismo; as Bênçãos de Freya são bônus de conta (EXP do Caos, refino e drops).'])]);
+  }
 
   // ---------- início ----------
   function init() {

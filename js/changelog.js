@@ -4,6 +4,29 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.0', d: '2026-12-04', t: 'Página Árvores, metas da build e janela de habilidades como no jogo',
+    g: [
+      ['Árvores', [
+        'Nova página Árvores, ao lado de Minhas builds: planeje a Árvore do Caos, as Bênçãos de Freya e a Influência de Marabô da sua conta, veja o que a marcação custa (Zeny e Experiência do Caos) e o que dá, e guarde presets com nome (até 50 por árvore). Só simulação: nada é comprado no jogo.',
+        'Bênçãos de Freya (Manipulação, Poder e Fartura, 187 nós) e Influência de Marabô (373 nós), lidas da interface do jogo, com as mesmas regras: entrada, vizinho marcado, nós exigidos, o último nó que pede a bênção inteira e os chefes em pares exclusivos. Clicar num nó bloqueado marca o caminho mais curto até ele; desmarcar tira junto o que ficar solto.',
+        'Dá para copiar a marcação de uma build (a atual ou uma salva) para um preset e, depois de perguntar, usar um preset numa build. As resistências da Influência de Marabô entram nos status da build no Inferno e no Abismo.'
+      ]],
+      ['Atributos', [
+        'Os atributos agora vão até 130. Acima de 120 o jogo cobra entre 32 e 36 pontos por ponto, então o contador mostra a faixa (por exemplo, "3500 a 3540 de 3330 pontos · estimativa") e o aviso de pontos a mais só aparece quando nem o menor valor cabe.'
+      ]],
+      ['Equipamentos', [
+        'Comparador de atributos na lista de itens: passe o mouse num item (ou toque em ⇄) para ver FOR a SOR, ATQ, ATQM, HP, SP, DEF, precisão, esquiva, crítico, ASPD e conjuração com ele no lugar do equipado.',
+        'Cada linha de bônus de uma peça pode ter uma prioridade: Ideal nesta peça, ou Somar em várias peças, ligada a uma meta da build (por exemplo, 90% de resistência a Neutro). A aba Equipamentos mostra quanto as peças já somam em cada meta e quais contribuem.',
+        'Linha que não sai originalmente no equipamento fica em roxo, com o aviso de que só é possível obtê-la combinando ou usando pedra dimensional.',
+        'A janela de equipamento tem o Pet ao lado dos outros slots e um quadro Como usar que fica fechado depois de fechado.'
+      ]],
+      ['Habilidades', [
+        'O que falta para uma habilidade (pré-requisito, pontos ou a aba anterior) só é avisado, nunca impede: a habilidade ganha um "!" e os pontos disponíveis podem ficar negativos, em vermelho. Ctrl+clique ainda preenche os pré-requisitos.',
+        'As linhas acendem quando as duas pontas têm nível (laranja quando a habilidade tem nível mas o pré-requisito não chegou ao exigido), e a janela ganhou Redefinir e Confirmar.'
+      ]]
+    ]
+  },
+  {
     v: '0.2.22-hf1', d: '2026-12-03', t: 'Gemas de carta sem bônus de conjunto',
     g: [
       ['Correções', [
