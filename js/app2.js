@@ -159,8 +159,40 @@
     Object.keys(o.eq).forEach(function (k) { var e = o.eq[k]; if (!e || typeof e !== 'object') return; if (e.tier > 4) e.tier = 4; clampLines(e); });
     return o;
   }
-  function save() { if (TM) { if (TM.kind === 'caos') { ACC.caos.cur = b.caos; acctSave(); } return; } stepSync(); try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { } updateState(); }
+  function save() { if (TM) { if (TM.kind === 'caos') { ACC.caos.cur = b.caos; acctSave(); } return; } stepSync(); undoPush(); try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { } updateState(); }
 
+  // ---------- desfazer / refazer (Ctrl+Z, Ctrl+Y) ----------
+  // cada salvamento guarda a build anterior; mudanças em menos de 0,6 s viram um passo só
+  var UH = [], UR = [], uCur = null, uT = 0, uBusy = false;
+  function undoPush() {
+    if (uBusy) return; var s = JSON.stringify(b); if (s === uCur) return;
+    var now = Date.now();
+    if (uCur != null && (now - uT >= 600 || !UH.length)) { UH.push(uCur); if (UH.length > 80) UH.shift(); }
+    UR = []; uCur = s; uT = now; undoBtns();
+  }
+  function undoGo(d) {
+    var from = d < 0 ? UH : UR, to = d < 0 ? UR : UH; if (!from.length) { toast(d < 0 ? 'Nada para desfazer' : 'Nada para refazer'); return; }
+    to.push(uCur); uCur = from.pop(); uBusy = true;
+    try { b = ensure(JSON.parse(uCur)); simRes = null; simCmp = null; gLv = b.lv; syncHeader(); refresh(true); uCur = JSON.stringify(b); } finally { uBusy = false; }
+    uT = 0; undoBtns(); toast(d < 0 ? 'Desfeito' : 'Refeito');
+  }
+  function undoBtns() { var u = $('#btnUndo'), r = $('#btnRedo'); if (u) u.disabled = !UH.length; if (r) r.disabled = !UR.length; }
+  function undoInit() {
+    var nb = $('#btnNew'); if (nb && !$('#btnUndo')) {
+      var u = h('button', { id: 'btnUndo', class: 'ghost', title: 'Desfazer (Ctrl+Z)', on: { click: function () { undoGo(-1); } } }, ['↶']);
+      var r = h('button', { id: 'btnRedo', class: 'ghost', title: 'Refazer (Ctrl+Y ou Ctrl+Shift+Z)', on: { click: function () { undoGo(1); } } }, ['↷']);
+      nb.parentNode.insertBefore(u, nb); nb.parentNode.insertBefore(r, nb);
+    }
+    uCur = JSON.stringify(b); undoBtns();
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      var tg = e.target, ed = tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable);
+      var k = (e.key || '').toLowerCase();
+      if (ed || TM) return;
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoGo(-1); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undoGo(1); }
+    });
+  }
   // ---------- biblioteca de builds ----------
   var LIB = 'yggplanner.lib', CUR = 'yggplanner.cur', curId = null, savedSnap = null;
   function libGet() { try { return JSON.parse(localStorage.getItem(LIB) || '{}'); } catch (e) { return {}; } }
@@ -229,6 +261,8 @@
     if (b.stp == null) return; var s = b.steps[b.stp]; if (!s) { b.stp = null; return; }
     STK.forEach(function (k) { if (k !== 'lv') s[skf(k)] = cl(b[k]); }); s.tr = trClean(b.tree);
     s.ate = b.lv; if (s.de > s.ate) s.de = s.ate;
+    var had = s.jc != null && s.jl, j0 = jobOf(s), jb = jobFit(s.tr, j0);
+    if (!had || jb.jc !== j0.jc || jb.jl !== j0.jl) { s.jc = jb.jc; s.jl = jb.jl; if (had) toast('Nível de classe subiu: ' + jobName(jb)); }
   }
   // builds antigas: as etapas Início / Meio / Fim do Jogo e os steps antigos (só atributos e habilidades) viram steps completos
   function migrateStages(o) {
@@ -289,11 +323,12 @@
     var S = b.steps;
     return h('div', { class: 'stgbar' }, [h('span', { class: 'mut' }, ['Step']),
       S.length ? h('span', { class: 'seg2 stpseg' }, S.map(function (s, i) {
-        return h('button', { class: i === b.stp ? 'on' : '', title: (s.nota || 'Step ' + (i + 1)) + (s.map ? ' · mapa ' + ((Y.maps[s.map] || [s.map])[0]) : '') + (s.caos === false ? ' · sem Árvore do Caos' : ''), on: { click: function () { setStep(i); } } },
+        return h('button', { class: i === b.stp ? 'on' : '', title: (s.nota || 'Step ' + (i + 1)) + ' · ' + jobName(jobOf(s)) + (s.map ? ' · mapa ' + ((Y.maps[s.map] || [s.map])[0]) : '') + (s.caos === false ? ' · sem Árvore do Caos' : ''), on: { click: function () { setStep(i); } } },
           ['Step ' + (i + 1), h('small', null, ['Nv ' + s.de + '–' + s.ate])]);
       })) : h('span', { class: 'mut' }, ['build livre']),
       b.stp != null ? h('button', { class: 'sm ghost', title: 'Faixa de nível, mapa, instrução e Árvore do Caos deste step', on: { click: function () { stepModal(b.stp); } } }, ['✎']) : null,
       S.length > 1 ? h('button', { class: 'ghost sm', title: 'Copia atributos, equipamentos e/ou habilidades deste step para outro', on: { click: openStageCopy } }, ['Copiar para…']) : null,
+      h('button', { class: 'ghost sm', title: 'Compara dois steps (ou builds salvas) lado a lado: status, dano e EXP/h', on: { click: openCompare } }, ['⇄ Comparar']),
       h('button', { class: 'sm', title: S.length ? 'Novo step no fim da jornada, começando como cópia deste' : 'Transforma a build atual no Step 1', on: { click: function () { stepNew(); } } }, ['＋ Step']),
       h('small', { class: 'mut' }, [S.length ? 'O que você muda nas abas vale para o step ativo.' : 'Crie steps para montar a jornada: cada um guarda nível, atributos, equipamentos e habilidades.'])]);
   }
@@ -311,7 +346,7 @@
   }
   function stepPts(lv, st) { var tot = E.statPointsTotal(lv, b.cls) + (b.bonusPts || 0), used = E.statSpent(st); return { tot: tot, used: used, free: tot - used }; }
   // pontos de habilidade: cada aba libera os pontos ao longo da faixa de níveis dela no guia (editável no Guia > Editar)
-  function stepSkPts(tr, L) {
+  function stepSkPtsLv(tr, L) {
     var T = tabsOf(), RG = skRanges(T, guide());
     return T.map(function (tb, i) {
       var u = 0; tb.sk.forEach(function (s) { if (!s[5]) u += tr[s[0]] || 0; });
@@ -320,22 +355,38 @@
       return { n: tb.n, u: u, p: p, av: got, r: r };
     });
   }
-  // menor nível que paga os atributos e libera os pontos de habilidade usados em cada aba (null se nem o Nv 175)
-  function stepMinLv(st, tr, from) {
-    var L = lvForStats(st, from); if (L == null) return null;
-    for (; L <= 175; L++) if (stepSkPts(tr, L).every(function (x) { return x.u <= x.av; })) return L;
-    return null;
+  // menor nível de base que paga os atributos (os pontos de habilidade vêm do nível de classe)
+  function stepMinLv(st, tr, from) { return lvForStats(st, from); }
+  // ---------- nível de classe do step ----------
+  // jc = aba da árvore (classe) em que o personagem está no step; jl = nível de classe nela. Cada nível de classe dá 1 ponto de
+  // habilidade; os pontos de uma classe sobem as abas dela e das anteriores (como no jogo).
+  function jobMax(T, c) { return (T[c] ? T[c].pts : 0) + 1; }
+  function jobDefault(L) { var sk = stepSkPtsLv({}, L), c = 0; sk.forEach(function (x, i) { if (x.av > 0) c = i; }); return { jc: c, jl: (sk[c] ? sk[c].av : 0) + 1 }; }
+  function jobOf(s) { return s && s.jc != null && s.jl ? { jc: s.jc, jl: s.jl } : jobDefault(s ? s.ate : b.lv); }
+  function jobPts(T, jb) { return T.map(function (tb, k) { return k < jb.jc ? tb.pts : k === jb.jc ? Math.max(0, Math.min(tb.pts, jb.jl - 1)) : 0; }); }
+  function jobTot(T, jb) { return jobPts(T, jb).reduce(function (a, c) { return a + c; }, 0); }
+  function skBudget(tr, jb) {
+    var T = tabsOf(), P = jobPts(T, jb), used = T.map(function (tb) { var u = 0; tb.sk.forEach(function (x) { if (!x[5]) u += tr[x[0]] || 0; }); return u; });
+    var ok = true, su = 0, sp = 0; for (var k = T.length - 1; k >= 0; k--) { su += used[k]; sp += P[k]; if (su > sp) ok = false; }
+    return { T: T, P: P, used: used, u: su, av: sp, ok: ok };
   }
+  // menor nível de classe, a partir do atual (subindo de classe se preciso), em que as habilidades cabem
+  function jobFit(tr, jb) {
+    var T = tabsOf(); if (!T.length) return jb;
+    var c = Math.min(jb.jc, T.length - 1), j = Math.max(1, Math.min(jb.jl, jobMax(T, c)));
+    for (;;) { if (skBudget(tr, { jc: c, jl: j }).ok) return { jc: c, jl: j }; if (j < jobMax(T, c)) j++; else if (c < T.length - 1) { c++; j = 1; } else return { jc: c, jl: j, full: 1 }; }
+  }
+  function jobName(jb) { var T = tabsOf(); return (T[jb.jc] ? T[jb.jc].n : '?') + ' · Nv de classe ' + jb.jl; }
   // o que impede salvar o step: pontos sobrando ou a mais, mapa e instrução
-  function stepProblems(L, st, tr, map, nota, warn) {
+  function stepProblems(L, st, tr, map, nota, warn, jb) {
     warn = warn || [];  // pontos sobrando só avisam (o jogador pode querer guardar pontos); o resto trava o salvar
     var out = [], p = stepPts(L, st), minC = Infinity;
     E.ST.forEach(function (k) { if (st[k] < E.STAT_MAX) minC = Math.min(minC, E.statCost(st[k])); });
     if (p.free < 0) out.push('Atributos: ' + fmt(-p.free) + ' ponto(s) a mais do que o Nv ' + L + ' dá. Tire pontos na aba Status.');
     else if (p.free >= minC) warn.push('Atributos: sobram ' + fmt(p.free) + ' ponto(s) no Nv ' + L + ' (dá para salvar assim, guardando pontos).');
-    var sk = stepSkPts(tr, L), su = 0, sa = 0; sk.forEach(function (x) { su += x.u; sa += x.av; });
-    if (su > sa) out.push('Habilidades: ' + (su - sa) + ' ponto(s) a mais do que o Nv ' + L + ' libera. Tire pontos na aba Habilidades.');
-    else if (su < sa) warn.push('Habilidades: sobram ' + (sa - su) + ' ponto(s) no Nv ' + L + ' (dá para salvar assim, guardando pontos).');
+    jb = jb || jobDefault(L); var bd = skBudget(tr, jb);
+    if (!bd.ok) out.push('Habilidades: mais pontos do que ' + jobName(jb) + ' dá. Suba o nível de classe ou tire pontos.');
+    else if (bd.u < bd.av) warn.push('Habilidades: sobram ' + (bd.av - bd.u) + ' ponto(s) em ' + jobName(jb) + ' (dá para salvar assim, guardando pontos).');
     if (!map) out.push('Escolha o mapa onde o personagem upa neste step.');
     if (!nota || nota.trim().length < 5) out.push('Escreva uma instrução para o step (o que fazer, o que priorizar).');
     return out;
@@ -362,7 +413,7 @@
   // novo step: no fim da jornada, começando como cópia do step ativo (ou da build livre, que vira o Step 1)
   function stepNew() {
     stepSync(); var S = b.steps, back = b.stp, last = S[S.length - 1];
-    var de = last ? Math.min(175, last.ate + 1) : 1, s = stepFrom(b, { de: de, ate: Math.max(de, b.lv), caos: back != null ? S[back].caos !== false : true });
+    var de = last ? Math.min(175, last.ate + 1) : 1, j0 = back != null ? jobOf(S[back]) : jobDefault(b.lv), s = stepFrom(b, { de: de, ate: Math.max(de, b.lv), caos: back != null ? S[back].caos !== false : true, jc: j0.jc, jl: j0.jl });
     S.push(s);
     if (back == null) b.stp = S.length - 1; else setStep(S.length - 1, true);
     b.lv = s.ate; syncHeader();
@@ -384,6 +435,9 @@
     var iAte = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: cur0.ate, style: 'width:64px' });
     var iNota = h('textarea', { class: 'stnota', placeholder: 'Instrução do step (obrigatória): ex. “upar no mapa até o Nv 32, priorizando FOR e Golpe Fulminante; fazer a missão de liberação do T2”' }, [cur0.nota || '']);
     var iCaos = h('input', { type: 'checkbox', checked: cur0.caos !== false });
+    var JT = tabsOf(), job = jobOf(cur0), mtab = Math.min(job.jc, Math.max(0, JT.length - 1));
+    var iJc = h('select', { on: { change: function () { job.jc = +iJc.value; job.jl = Math.min(job.jl, jobMax(JT, job.jc)); iJl.value = job.jl; draw(); } } }, JT.map(function (tb, i) { return h('option', { value: i, selected: i === job.jc }, [tb.n]); }));
+    var iJl = h('input', { type: 'number', class: 'num', min: 1, max: 70, value: job.jl, style: 'width:56px', on: { change: function () { job.jl = Math.max(1, Math.min(jobMax(JT, job.jc), +iJl.value || 1)); draw(); } } });
     var msg = h('div', { class: 'stprob' }), saveBt = h('button', { class: 'pri', on: { click: function () { save1(); } } });
     var mapBt = h('button', { class: 'sm', on: { click: function () { pickMap(function (m) { map = m; setTimeout(function () { openModal(body(), 'wide'); }, 0); }, [+iDe.value || 1, +iAte.value || 1], +iAte.value || 1); } } });
     function cancel() {
@@ -396,7 +450,8 @@
       return h('div', null, [h('h3', null, [nw ? 'Novo step ' + (idx + 1) + (prev ? ' (cópia do Step ' + ((nw.back != null ? nw.back : idx - 1) + 1) + ')' : '') : 'Step ' + (idx + 1)]),
         h('div', { class: 'row' }, ['Do Nv ', iDe, ' ao Nv ', iAte, h('span', { class: 'grow' }), 'Mapa ', mapBt, map ? h('button', { class: 'sm ghost', on: { click: function () { map = ''; openModal(body(), 'wide'); } } }, ['✕']) : null]),
         h('div', { class: 'row' }, [iNota]),
-        h('div', { class: 'row' }, [h('label', { class: 'inl', title: 'Os bônus da Árvore do Caos entram nos status e na simulação deste step' }, [iCaos, ' Árvore do Caos ativa neste step'])]),
+        h('div', { class: 'row' }, [h('label', { class: 'inl', title: 'Em que classe o personagem está neste step e o nível de classe: cada nível dá 1 ponto de habilidade' }, ['Classe ', iJc, ' Nv de classe ', iJl]),
+          h('span', { class: 'grow' }), h('label', { class: 'inl', title: 'Os bônus da Árvore do Caos entram nos status e na simulação deste step' }, [iCaos, ' Árvore do Caos ativa neste step'])]),
         box, msg,
         h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: cancel } }, [nw ? 'Cancelar (descarta o step)' : 'Fechar']), saveBt])]);
     }
@@ -407,19 +462,25 @@
       var need = stepMinLv(b.stats, b.tree || {}, Math.max(1, +iDe.value || 1));
       if (need && need > L) { up = 'O “Nv até” subiu de ' + L + ' para ' + need + ' para caber os pontos de atributo e de habilidade usados.'; L = need; iAte.value = L; }
       if (L < (+iDe.value || 1)) iDe.value = L;
-      var p = stepPts(L, b.stats), sk = stepSkPts(b.tree || {}, L);
+      // habilidades a mais do que o nível de classe dá: o nível de classe sobe (e a classe, se preciso)
+      var jf = jobFit(b.tree || {}, job);
+      if (jf.jc !== job.jc || jf.jl !== job.jl) { up = (up ? up + ' ' : '') + 'O nível de classe subiu para ' + jobName(jf) + ' para caber as habilidades.'; job.jc = jf.jc; job.jl = jf.jl; iJc.value = job.jc; iJl.value = job.jl; }
+      iJl.max = jobMax(JT, job.jc);
+      var p = stepPts(L, b.stats), bd = skBudget(b.tree || {}, job);
       var cur = stepSnap(+iDe.value, L, map, ''), dd = stepDiff(prev, cur), sd = stepSkDiff(prev, cur);
       box.appendChild(h('div', { class: 'tip' }, [(nw ? 'O step começou como cópia. ' : '') + 'Atributos, equipamentos e habilidades do step são os das abas Status, Equipamentos e Habilidades enquanto ele estiver ativo. Os atributos também podem ser ajustados aqui.']));
       if (up) box.appendChild(h('div', { class: 'note ok' }, [h('i', null, ['▲']), up]));
       box.appendChild(h('div', { class: 'stpts' }, [
         h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok' }, ['Atributos no Nv ' + L + ': ', h('b', null, [fmt(p.used) + ' / ' + fmt(p.tot)]), p.free < 0 ? ' · faltam ' + fmt(-p.free) + ' pontos nesse nível' : p.free ? ' · sobram ' + fmt(p.free) : ' · tudo distribuído']),
-        h('span', null, ['Habilidades no Nv ' + L + ': '].concat(sk.map(function (x) { return h('span', { class: 'stsk ' + (x.u > x.av ? 'bad' : x.u < x.av ? 'warn' : 'ok'), title: 'Esta aba libera ' + x.p + ' pontos do Nv ' + x.r[0] + ' ao ' + x.r[1] + ' (faixa editável no Guia > Editar guia)' }, [x.n + ' ' + x.u + '/' + x.av]); })))]));
+        h('span', { class: !bd.ok ? 'bad' : bd.u < bd.av ? 'warn' : 'ok' }, ['Habilidades em ' + jobName(job) + ': ', h('b', null, [bd.u + ' / ' + bd.av]), bd.u < bd.av ? ' · sobram ' + (bd.av - bd.u) : bd.ok ? ' · tudo distribuído' : ''].concat(bd.T.map(function (tb, i) { return h('span', { class: 'stsk', title: tb.n + ': ' + bd.used[i] + ' ponto(s) usados; a classe dá ' + bd.P[i] + ' neste nível de classe' }, [tb.n + ' ' + bd.used[i] + '/' + bd.P[i]]); })))]));
       box.appendChild(h('div', { class: 'stattr sted' }, E.ST.map(function (k) {
         return h('span', null, [h('small', null, [STN3[k]]),
-          h('button', { class: 'sm ghost', title: 'Tirar 1 de ' + STN3[k], on: { click: function () { if (b.stats[k] > 1) { b.stats[k]--; save(); draw(); } } } }, ['−']),
+          h('button', { class: 'sm ghost', title: 'Tirar 1 de ' + STN3[k], on: { click: function () { if (b.stats[k] > 1) { b.stats[k]--; refresh(false); draw(); } } } }, ['−']),
           h('b', null, [String(b.stats[k])]),
-          h('button', { class: 'sm ghost', title: 'Pôr 1 em ' + STN3[k] + ' (o “Nv até” sobe se faltar ponto)', on: { click: function () { if (b.stats[k] < E.STAT_MAX) { b.stats[k]++; fitStatLv(k); save(); draw(); } } } }, ['+'])]); })));
-      var wn = [], pr = stepProblems(L, b.stats, b.tree || {}, map, iNota.value, wn);
+          h('button', { class: 'sm ghost', title: 'Pôr 1 em ' + STN3[k] + ' (o “Nv até” sobe se faltar ponto)', on: { click: function () { if (b.stats[k] < E.STAT_MAX) { b.stats[k]++; fitStatLv(k); refresh(false); draw(); } } } }, ['+'])]); })));
+      box.appendChild(miniTree(function () { draw(); }));
+      if (map) { var me = mapEval(map, L); if (me) box.appendChild(me); }
+      var wn = [], pr = stepProblems(L, b.stats, b.tree || {}, map, iNota.value, wn, job);
       msg.innerHTML = ''; pr.forEach(function (x) { msg.appendChild(h('div', { class: 'reqw' }, ['⚠ ' + x])); });
       wn.forEach(function (x) { msg.appendChild(h('div', { class: 'reqi' }, ['ℹ ' + x])); });
       saveBt.disabled = !!pr.length; saveBt.textContent = pr.length ? 'Falta ' + pr.length + ' item(ns) para salvar' : nw ? '＋ Adicionar como step ' + (idx + 1) : 'Salvar step ' + (idx + 1);
@@ -428,17 +489,139 @@
     iDe.addEventListener('change', draw); iAte.addEventListener('change', draw); iNota.addEventListener('input', draw);
     function save1() {
       var a = Math.max(1, Math.min(175, +iDe.value || 1)), z = Math.max(a, Math.min(175, +iAte.value || a));
-      if (stepProblems(z, b.stats, b.tree || {}, map, iNota.value.trim()).length) { draw(); return; }
-      var s = S[idx]; s.de = a; s.ate = z; s.map = map; s.nota = iNota.value.trim(); s.caos = iCaos.checked;
+      if (stepProblems(z, b.stats, b.tree || {}, map, iNota.value.trim(), null, job).length) { draw(); return; }
+      var s = S[idx]; s.de = a; s.ate = z; s.map = map; s.nota = iNota.value.trim(); s.caos = iCaos.checked; s.jc = job.jc; s.jl = job.jl;
       b.lv = z; stepSync(); stepsToGuide(); gLv = z; syncHeader();
       closeModal(); save(); refresh(true); toast(nw ? 'Step ' + (idx + 1) + ' adicionado' : 'Step ' + (idx + 1) + ' atualizado');
     }
     openModal(body(), 'wide');
   }
+  // árvore de habilidades compacta (janela do step): clique sobe (levando os pré-requisitos), botão direito desce, Shift = tudo
+  var mtTab = 0;
+  function miniTree(onCh) {
+    var T = tabsOf(), w = h('div', { class: 'mtree' }); if (!T.length) return w;
+    if (mtTab >= T.length) mtTab = 0;
+    w.appendChild(h('div', { class: 'mttabs' }, T.map(function (tb, i) { return h('button', { class: 'sm' + (i === mtTab ? ' on' : ''), on: { click: function () { mtTab = i; onCh(); } } }, [tb.n + ' ' + tabUsed(tb) + '/' + tb.pts]); }).concat([h('small', { class: 'mut' }, ['clique sobe · botão direito desce · Shift = máximo'])])));
+    var tb = T[mtTab], rows = 1; tb.sk.forEach(function (x) { rows = Math.max(rows, x[4] + 1); });
+    var g = h('div', { class: 'mtgrid', style: 'grid-template-rows:repeat(' + rows + ',auto)' });
+    tb.sk.forEach(function (x) {
+      var lv = tLv(x[0]);
+      var c = h('div', { class: 'mtc' + (lv ? ' got' : '') + (lv >= x[1] ? ' max' : '') + (x[5] ? ' free' : ''), style: 'grid-column:' + (x[3] + 1) + ';grid-row:' + (x[4] + 1),
+        on: { click: function (e) { skUp(x, mtTab, e.shiftKey ? 99 : 1, true); onCh(); }, contextmenu: function (e) { e.preventDefault(); if (tLv(x[0])) { skDown(x, e.shiftKey ? 99 : 1); onCh(); } } } },
+        [skillIcon(x[0]), h('b', null, [lv + '/' + x[1]])]);
+      skTip(c, x[0], function () { return tLv(x[0]) || 1; }, x[1]);
+      g.appendChild(c);
+    });
+    w.appendChild(g); return w;
+  }
+  // avaliação do mapa com a build do step: cada monstro simulado (tempo para matar, dano recebido) e EXP por hora estimada
+  var meCache = {};
+  function mapEval(code, L) {
+    var mob = ((Y.mapInfo[code] || {}).mob || []).slice().sort(function (a, c) { return (c[1] || 0) - (a[1] || 0); }).slice(0, 6);
+    if (!mob.length) return null;
+    var S = b.sim, key = code + '|' + L + '|' + JSON.stringify([b.cls, b.stats, b.eq, b.tree, b.skills, b.buffs, S.rot, S.mobDelay, S.healPs]);
+    var ev = meCache[key];
+    if (!ev) {
+      var rot = rotAvail(), rows = [], xs = 0, ts = 0;
+      mob.forEach(function (r) {
+        var m = Y.monById[r[0]]; if (!m) return;
+        var cfg = { mon: m, n: 1, rot: rot, farm: false, maxT: 60, mobDelay: S.mobDelay, mobEle: 'auto', weaponEle: S.weaponEle || 'Neutro', healPs: S.healPs, spRegen: S.spRegen, seed: 777 };
+        var o = D.simulate(R, b, cfg, false), mh = D.mobHit(R, b, m, { mobEle: 'auto' }), pct = m.lv > 0 ? expPct(L, m.lv) : 100;
+        var tk = o.win ? o.t : null; rows.push({ r: r, m: m, o: o, mh: mh, pct: pct, tk: tk, fall: Math.ceil(R.hp / Math.max(1, mh.dmg)) });
+        if (tk) { var q = r[1] || 1; xs += q * (m.exp || r[2] || 0) * pct / 100; ts += q * (tk + (S.mobDelay || 1.5)); }
+      });
+      ev = meCache[key] = { rows: rows, xph: ts ? xs / ts * 3600 : 0 };
+    }
+    var bad = ev.rows.filter(function (x) { return !x.tk || x.o.dead; }).length, low = ev.rows.length && ev.rows.every(function (x) { return x.pct <= 60; });
+    var verdict = bad >= Math.ceil(ev.rows.length / 2) ? ['bad', 'Forte demais para esta build: ' + bad + ' de ' + ev.rows.length + ' monstros não morrem em 60 s ou derrubam o personagem.']
+      : low ? ['warn', 'Fraco demais para o Nv ' + L + ': os monstros rendem pouca EXP.'] : bad ? ['warn', 'Dá para upar, mas ' + bad + ' monstro(s) são difíceis para esta build.'] : ['ok', 'Bom para este step: a build mata todos os monstros principais.'];
+    var tb = h('table', { class: 'mobt meval' }, [h('tr', null, ['Monstro', 'Tempo p/ matar', 'Dano recebido', 'Golpes p/ cair', 'EXP no Nv ' + L].map(function (x) { return h('th', null, [x]); }))]);
+    ev.rows.forEach(function (x) {
+      tb.appendChild(h('tr', { class: !x.tk || x.o.dead ? 'hard' : '' }, [
+        h('td', null, [h('span', { class: 'mcell' }, [h('span', { class: 'mbox' }, [mobImg(x.r[0])]), h('span', null, [h('b', null, [x.m.n]), h('small', null, ['Nv ' + x.m.lv + ' · ×' + fmt(x.r[1] || 0)])])])]),
+        h('td', { class: 'n' }, [x.o.dead ? 'morre antes' : x.tk ? fmt(x.tk, 1) + ' s' : '+60 s']),
+        h('td', { class: 'n', title: 'Dano por golpe do monstro e chance de acertar você' }, [fmt(x.mh.dmg) + ' · ' + Math.round(x.mh.rate * 100) + '%']),
+        h('td', { class: 'n' }, [fmt(x.fall)]),
+        h('td', { class: 'n' }, [expBadge(x.pct)])]));
+    });
+    return h('div', { class: 'card meval-card' }, [h('div', { class: 'ch' }, [h('h4', null, ['Avaliação do mapa com a build do step']), h('span', { class: 'grow' }),
+      ev.xph ? h('span', { class: 'chip', title: 'Média ponderada pela quantidade de cada monstro: EXP base × % pelo nível ÷ (tempo para matar + busca). Sem viagem, cura ou morte.' }, ['≈ ' + fmt(Math.round(ev.xph)) + ' EXP base/h']) : null]),
+      h('div', { class: 'note ' + verdict[0] }, [h('i', null, [verdict[0] === 'ok' ? '✓' : '⚠']), verdict[1]]), tb,
+      h('small', { class: 'mut' }, ['Simulação contra 1 monstro por vez com a rotação da aba Simulação (ou ataque básico), cura e regeneração de SP de lá.'])]);
+  }
+  // ---------- comparar builds e steps lado a lado ----------
+  // fontes: os steps desta build e as builds da biblioteca (cada step delas); status, dano e EXP/h contra o alvo da aba Simulação
+  var cmpSel = { a: null, b: null };
+  function cmpSources() {
+    var out = [];
+    if (b.steps.length) b.steps.forEach(function (s2, i) { out.push({ k: 'c:' + i, n: 'Esta build · ' + stepName(i) }); }); else out.push({ k: 'c:', n: 'Esta build (Nv ' + b.lv + ')' });
+    var lib = libGet();
+    Object.keys(lib).sort(function (x, y) { return (lib[y].ts || 0) - (lib[x].ts || 0); }).forEach(function (id) {
+      var e = lib[id], o; try { o = ensure(cl(e.b)); } catch (x) { return; }
+      var nm = (e.name || o.name || 'Sem nome') + ' · ' + ((Y.classById[o.cls] || {}).n || o.cls);
+      if (o.steps.length) o.steps.forEach(function (s2, i) { out.push({ k: 'l:' + id + ':' + i, n: nm + ' · Step ' + (i + 1) + ' (Nv ' + s2.de + '–' + s2.ate + ')' }); });
+      else out.push({ k: 'l:' + id + ':', n: nm + ' (Nv ' + o.lv + ')' });
+    });
+    return out;
+  }
+  function cmpBuild(k) {
+    var p = String(k).split(':');
+    if (p[0] === 'c') { var i = p[1] === '' ? null : +p[1]; var o = stepBuild(i); return o ? { o: o, r: stepR(i), rot: rotAvail() } : null; }
+    var e = libGet()[p[1]]; if (!e) return null;
+    var o2 = ensure(cl(e.b)), j = p[2] === '' ? null : +p[2];
+    if (j != null && o2.steps[j]) { stepApply(o2, o2.steps[j]); o2.stp = j; o2 = ensure(o2); }
+    return { o: o2, r: E.compute(o2), rot: (o2.sim && o2.sim.rot) || [] };
+  }
+  function cmpSim(x) {
+    var S = b.sim, mon = Y.monById[S.mon]; if (!mon || !x) return null;
+    var cfg = { mon: mon, n: S.n, rot: x.rot, farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', tcCombo: !!S.tcCombo, healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
+    var o = D.simulate(x.r, x.o, cfg, false), ex = (mon.exp || 0) * (mon.lv > 0 ? expPct(x.o.lv, mon.lv) : 100) / 100;
+    return { dps: o.dps, t: o.win ? o.t : null, dead: o.dead, xph: o.win ? ex * (S.n || 1) / (o.t + (S.mobDelay || 1.5)) * 3600 : 0, mon: mon };
+  }
+  function openCompare() {
+    stepSync();
+    var src = cmpSources(), keys = src.map(function (x) { return x.k; });
+    if (keys.indexOf(cmpSel.a) < 0) cmpSel.a = b.stp != null ? 'c:' + b.stp : keys[0];
+    if (keys.indexOf(cmpSel.b) < 0) cmpSel.b = keys.filter(function (k) { return k !== cmpSel.a; })[0] || keys[0];
+    function sel(w) { return h('select', { on: { change: function (e) { cmpSel[w] = e.target.value; draw(); } } }, src.map(function (x) { return h('option', { value: x.k, selected: x.k === cmpSel[w] }, [x.n]); })); }
+    var out = h('div');
+    function draw() {
+      out.innerHTML = '';
+      var A = cmpBuild(cmpSel.a), B = cmpBuild(cmpSel.b); if (!A || !B) return;
+      var sa = cmpSim(A), sb = cmpSim(B);
+      function atq(r) { return r.batk * 2 + r.wAtkBase + r.refAtk + r.equipAtk; }
+      var M = [['Nível', function (x) { return x.o.lv; }], ['Classe', function (x) { return (Y.classById[x.o.cls] || {}).n; }, 't'],
+        ['FOR / AGI / VIT', function (x) { return x.o.stats.str + ' / ' + x.o.stats.agi + ' / ' + x.o.stats.vit; }, 't'], ['INT / DES / SOR', function (x) { return x.o.stats.int + ' / ' + x.o.stats.dex + ' / ' + x.o.stats.luk; }, 't'],
+        ['HP', function (x) { return x.r.hp; }], ['SP', function (x) { return x.r.sp; }], ['ATQ', function (x) { return atq(x.r); }], ['ATQ Mágico', function (x) { return x.r.matk; }],
+        ['DEF', function (x) { return x.r.def + x.r.def2; }], ['DEF Mágica', function (x) { return x.r.mdef + x.r.mdef2; }], ['Precisão', function (x) { return x.r.hit; }], ['Esquiva', function (x) { return x.r.flee; }],
+        ['Crítico', function (x) { return x.r.critChance; }, 1], ['Vel. de Ataque', function (x) { return x.r.aspdEff; }, 1]];
+      var tb = h('table', { class: 'tbl cmpt cmp2' }, [h('tr', null, [h('th', null, ['']), h('th', null, ['A']), h('th', null, ['B']), h('th', null, ['B − A'])])]);
+      function row(n, a, c, dg, txt, inv) {
+        var d = typeof a === 'number' && typeof c === 'number' ? c - a : null, good = d == null ? 0 : inv ? -d : d;
+        tb.appendChild(h('tr', null, [h('td', null, [n]), h('td', null, [txt || typeof a !== 'number' ? String(a == null ? '—' : a) : fmt(a, dg || 0)]), h('td', null, [txt || typeof c !== 'number' ? String(c == null ? '—' : c) : fmt(c, dg || 0)]),
+          h('td', { class: d == null || Math.abs(d) < 1e-9 ? 'mut' : good > 0 ? 'pos' : 'neg' }, [d == null ? (String(a) === String(c) ? '=' : '≠') : Math.abs(d) < 1e-9 ? '=' : (d > 0 ? '+' : '') + fmt(d, dg || 0)])]));
+      }
+      M.forEach(function (m) { row(m[0], m[1](A), m[1](B), m[2] === 't' ? 0 : m[2], m[2] === 't'); });
+      if (sa && sb) {
+        tb.appendChild(h('tr', null, [h('th', { colspan: 4 }, ['Contra ' + (sa.mon.n || '') + ' (alvo da aba Simulação)'])]));
+        row('DPS médio', sa.dps, sb.dps);
+        row('Tempo p/ matar (s)', sa.t, sb.t, 1, false, true);
+        row('EXP base/h (estimativa)', Math.round(sa.xph), Math.round(sb.xph));
+      }
+      out.appendChild(tb);
+      if (!sa) out.appendChild(h('div', { class: 'tip' }, ['Escolha um alvo na aba Simulação para comparar também dano, tempo para matar e EXP por hora.']));
+      out.appendChild(h('div', { class: 'tip' }, ['As builds da biblioteca usam a rotação delas; os steps desta build usam a rotação atual da aba Simulação. EXP/h: EXP base do alvo × % pelo nível ÷ (tempo para matar + busca).']));
+    }
+    draw();
+    openModal(h('div', null, [h('h3', null, ['Comparar builds e steps']),
+      h('div', { class: 'row' }, [h('label', { class: 'inl' }, ['A ', sel('a')]), h('button', { class: 'sm ghost', title: 'Trocar A e B', on: { click: function () { var t2 = cmpSel.a; cmpSel.a = cmpSel.b; cmpSel.b = t2; openCompare(); } } }, ['⇄']), h('label', { class: 'inl' }, ['B ', sel('b')])]),
+      out, h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: closeModal } }, ['Fechar'])])]), 'wide');
+  }
   function stepsCard() {
     var S = b.steps;
     var c = h('div', { class: 'card stcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Meus steps de evolução']), h('span', { class: 'grow' }),
       h('span', { class: 'tip' }, ['Monte a jornada em passos: faixa de nível, mapa, atributos e habilidades.']),
+      h('button', { class: 'sm', title: 'Compara dois steps (ou builds salvas) lado a lado: status, dano e EXP/h', on: { click: openCompare } }, ['⇄ Comparar']),
       h('button', { class: 'sm pri', on: { click: function () { stepNew(); } } }, ['＋ Adicionar step'])])]);
     if (!S.length) { c.appendChild(h('div', { class: 'gbempty' }, ['Nenhum step ainda. Distribua atributos (aba Status) e habilidades (aba Habilidades) para o nível desejado e clique em “＋ Adicionar step”: fica salvo como Step 1, Step 2…']));
       return c; }
@@ -447,7 +630,7 @@
       var prev = S[i - 1], p = stepPts(s.ate, s.st), dd = stepDiff(prev, s), sd = stepSkDiff(prev, s), mp = s.map && Y.maps[s.map];
       var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv, null); return ch; }));
       ol.appendChild(h('li', { class: 'stit' }, [
-        h('div', { class: 'sth' }, [h('b', { class: 'stn' }, ['Step ' + (i + 1)]), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]),
+        h('div', { class: 'sth' }, [h('b', { class: 'stn' }, ['Step ' + (i + 1)]), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]), h('span', { class: 'chip', title: 'Classe e nível de classe no fim do step (pontos de habilidade)' }, [jobName(jobOf(s))]),
           mp ? h('span', { class: 'stmap', title: 'Ampliar mapa', on: { click: function () { openMapModal(s.map, s.ate); } } }, [mapImg(s.map, 'mthumb'), h('span', null, [mp[0], h('small', null, [s.map])])]) : h('span', { class: 'mut' }, ['sem mapa']),
           h('span', { class: 'grow' }),
           h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok', title: 'Pontos de atributo usados / disponíveis no Nv ' + s.ate }, [fmt(p.used) + ' / ' + fmt(p.tot) + ' pts']),
@@ -462,7 +645,7 @@
         s.nota ? h('div', { class: 'note ok' }, [h('i', null, ['✦']), s.nota]) : null]));
     });
     c.appendChild(ol);
-    c.appendChild(h('div', { class: 'tip' }, ['“Carregar” leva a build para o step (nível, atributos e habilidades) para conferir dano e status. Os pontos de atributo são calculados para o nível final de cada step. Os steps vão junto no Exportar e no Link.']));
+    c.appendChild(h('div', { class: 'tip' }, ['“Abrir” torna o step ativo: as abas Status, Equipamentos e Habilidades passam a mostrar ele. Os pontos de atributo vêm do nível final do step e os de habilidade, do nível de classe. Os steps vão junto no Exportar e no Link.']));
     return c;
   }
 
@@ -1247,10 +1430,10 @@
         if (!bk) break; bud -= E.statCost(st[bk]); st[bk]++;
       }
       // habilidades: os pontos que cada aba libera até o nível, na ordem da árvore (de cima para baixo)
-      var av = stepSkPts({}, Lv);
+      var J0 = pv ? jobTot(T, jobOf(pv)) : 0, J1 = jobTot(T, jobOf(cov)), J = Math.round(J0 + (J1 - J0) * (Lv - cov.de + 1) / Math.max(1, cov.ate - cov.de + 1));
+      var used0 = 0; T.forEach(function (tb) { tb.sk.forEach(function (x) { if (!x[5]) used0 += tr[x[0]] || 0; }); });
+      var bud2 = J - used0;
       T.forEach(function (tb, ti) {
-        var used = 0; tb.sk.forEach(function (x) { if (!x[5]) used += tr[x[0]] || 0; });
-        var bud2 = av[ti].av - used;
         tb.sk.slice().sort(function (x, y) { return x[4] - y[4] || x[3] - y[3]; }).forEach(function (x) {
           var want = cov.tr[x[0]] || 0;
           while ((tr[x[0]] || 0) < want && (x[5] || bud2 > 0)) { tr[x[0]] = (tr[x[0]] || 0) + 1; if (!x[5]) bud2--; }
@@ -1300,6 +1483,43 @@
     drawRuler();
 
     t.appendChild(stepsCard());
+    t.appendChild(journeyCard());
+    // gráfico da jornada: atributos nível a nível (pelos steps ou pela ordem do guia), limites dos steps, trocas de classe e mapas
+    function journeyCard() {
+      var W = 720, H = 230, X0 = 34, X1 = W - 10, Y0 = 14, Y1 = H - 46, S = b.steps || [], step = 2, pts = [];
+      for (var Lv = 1; Lv <= 175; Lv += step) pts.push([Lv, lvState(Lv).st]);
+      if (pts[pts.length - 1][0] !== 175) pts.push([175, lvState(175).st]);
+      var mx = 10; pts.forEach(function (q) { E.ST.forEach(function (k) { mx = Math.max(mx, q[1][k] || 1); }); }); mx = Math.ceil(mx / 10) * 10;
+      function xx(L) { return X0 + (L - 1) / 174 * (X1 - X0); } function yy(v) { return Y1 - (v / mx) * (Y1 - Y0); }
+      var COL = { str: '#e57373', agi: '#81c784', vit: '#ffb74d', int: '#64b5f6', dex: '#ba68c8', luk: '#f0e06a' }, NS = 'http://www.w3.org/2000/svg';
+      function el(tag, at, txt) { var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); }); if (txt != null) e.textContent = txt; return e; }
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'jchart' });
+      [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { var v = Math.round(mx * f); svg.appendChild(el('line', { x1: X0, x2: X1, y1: yy(v), y2: yy(v), class: 'jg' })); svg.appendChild(el('text', { x: X0 - 4, y: yy(v) + 3, class: 'jt', 'text-anchor': 'end' }, String(v))); });
+      [1, 25, 50, 75, 100, 125, 150, 175].forEach(function (L) { svg.appendChild(el('text', { x: xx(L), y: Y1 + 12, class: 'jt', 'text-anchor': 'middle' }, String(L))); });
+      // mapas: faixa embaixo, um bloco por step com mapa
+      S.forEach(function (s2, i) {
+        if (s2.map) { var r = el('rect', { x: xx(s2.de), y: Y1 + 18, width: Math.max(2, xx(s2.ate) - xx(s2.de)), height: 9, rx: 2, class: 'jmap', fill: 'hsl(' + (i * 67 % 360) + ',45%,45%)' }); r.appendChild(el('title', {}, 'Step ' + (i + 1) + ': ' + ((Y.maps[s2.map] || [s2.map])[0]) + ' (Nv ' + s2.de + '–' + s2.ate + ')')); svg.appendChild(r); }
+        svg.appendChild(el('line', { x1: xx(s2.de), x2: xx(s2.de), y1: Y0, y2: Y1 + 28, class: 'jstep' }));
+        svg.appendChild(el('text', { x: xx(s2.de) + 3, y: Y0 + 8, class: 'jt js' }, 'S' + (i + 1)));
+        var pj = i ? jobOf(S[i - 1]).jc : jobOf(s2).jc;
+        if (i && jobOf(s2).jc > pj) { var cx = xx(s2.de); svg.appendChild(el('text', { x: cx + 3, y: Y0 + 20, class: 'jt jc' }, '▲ ' + (tabsOf()[jobOf(s2).jc] || {}).n)); }
+      });
+      svg.appendChild(el('text', { x: X0, y: H - 4, class: 'jt' }, S.some(function (q) { return q.map; }) ? 'mapas dos steps' : ''));
+      E.ST.forEach(function (k) {
+        var d = pts.map(function (q, i) { return (i ? 'L' : 'M') + xx(q[0]).toFixed(1) + ' ' + yy(q[1][k] || 1).toFixed(1); }).join(' ');
+        svg.appendChild(el('path', { d: d, class: 'jl', stroke: COL[k] }));
+      });
+      var cur = el('line', { x1: xx(L), x2: xx(L), y1: Y0, y2: Y1, class: 'jcur' }); svg.appendChild(cur);
+      var hov = el('line', { x1: -10, x2: -10, y1: Y0, y2: Y1, class: 'jhov' }); svg.appendChild(hov);
+      function lvAt(e) { var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; return Math.max(1, Math.min(175, Math.round(1 + (x - X0) / (X1 - X0) * 174))); }
+      var last = 0;
+      svg.addEventListener('mousemove', function (e) { var v = lvAt(e); hov.setAttribute('x1', xx(v)); hov.setAttribute('x2', xx(v)); if (v !== last) { last = v; showTip(e, lvTip(v)); } else moveTip(e); });
+      svg.addEventListener('mouseleave', function () { last = 0; hov.setAttribute('x1', -10); hov.setAttribute('x2', -10); hideTip(); });
+      svg.addEventListener('click', function (e) { gLv = lvAt(e); hideTip(); drawTab(); });
+      var leg = h('div', { class: 'jleg' }, E.ST.map(function (k) { return h('span', null, [h('i', { style: 'background:' + COL[k] }), STN3[k]]); }));
+      return h('div', { class: 'card jcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Gráfico da jornada']), h('span', { class: 'grow' }), leg]),
+        svg, h('small', { class: 'mut' }, [S.length ? 'Atributos nível a nível pelos seus steps (S1, S2…), com as trocas de classe (▲) e os mapas. Clique para levar o nível do guia até ali.' : 'Atributos nível a nível pela ordem sugerida do guia. Crie steps para o gráfico seguir a sua jornada. Clique para levar o nível do guia até ali.'])]);
+    }
     var cols = h('div', { class: 'gcols' }); t.appendChild(cols);
     var colL = h('div'), colR = h('div'); cols.appendChild(colL); cols.appendChild(colR);
 
@@ -2446,6 +2666,7 @@
       used > tb.pts ? h('span', { class: 'chip' }, [(used - tb.pts) + ' ponto(s) vindos das classes seguintes']) : null,
       !gate ? h('span', { class: 'chip warn' }, ['Aviso: a aba anterior (' + T.slice(0, skTab).map(function (x) { return x.n; }).join(', ') + ') ainda tem pontos']) : null,
       nMiss ? h('span', { class: 'chip warn' }, [nMiss + ' habilidade(s) com pré-requisito faltando']) : null,
+      b.stp != null && b.steps[b.stp] ? (function () { var jb = jobOf(b.steps[b.stp]), bd = skBudget(b.tree, jb); return h('span', { class: 'chip ' + (bd.ok ? 'ok' : 'bad'), title: 'Nível de classe do step ativo: sobe sozinho quando você distribui mais pontos; ajuste no ✎ do step' }, ['Step ' + (b.stp + 1) + ': ' + jobName(jb) + ' · ' + bd.u + '/' + bd.av + ' pontos']); })() : null,
       h('span', { class: 'grow' }),
       h('span', { class: 'legend' }, [h('i', { class: 'lg y' }, ['Y']), 'habilidade do YggIdle ', h('i', { class: 'lg n' }, ['✎']), 'alterada ', h('i', { class: 'lg f' }), 'não gasta pontos']),
       h('button', { class: 'sm ghost', on: { click: function () { tb.sk.forEach(function (s) { delete b.tree[s[0]]; }); cascade(); refresh(true); } } }, ['Zerar aba']),
@@ -4072,7 +4293,7 @@
     if (m && /^[zjyx]/.test(m[1])) readCode(m[1]).then(function (o) { b = ensure(o); simRes = null; syncHeader(); refresh(true); dropHash(); toast('Build do link carregada'); })
       .catch(function (e) { dropHash(); toast('Link inválido (' + ((e && e.message) || 'erro') + '): abrindo a build salva neste navegador'); });
     try { var cid = localStorage.getItem(CUR), e = cid && libGet()[cid]; if (e) { curId = cid; savedSnap = JSON.stringify(ensure(e.b)); } } catch (x) { }
-    initHeader(); syncHeader(); recompute(); drawStats(); drawTab(); updateState();
+    initHeader(); syncHeader(); recompute(); drawStats(); drawTab(); updateState(); undoInit();
     // descrições dos itens do cliente (só aparecem nos detalhes do item): carregam depois da primeira tela
     setTimeout(function () { var sc = document.createElement('script'); sc.src = 'data/citems_f.js?v=' + VERSION; document.body.appendChild(sc); }, 400);
   }

@@ -4,6 +4,28 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.1', d: '2026-12-06', t: 'Nível de classe, árvore e avaliação do mapa no step, gráfico da jornada, comparar e desfazer',
+    g: [
+      ['Nível de classe', [
+        'Cada step tem a classe em que o personagem está (aba da árvore) e o nível de classe. Os pontos de habilidade agora vêm do nível de classe (1 por nível), e não mais de uma estimativa pelo nível de base. Os pontos de uma classe também sobem as abas das classes anteriores, como no jogo.',
+        'Distribuir mais habilidades do que o nível de classe dá faz o nível de classe subir sozinho (e a classe, quando a aba acaba). Ajuste no ✎ do step. Builds antigas ganham um nível de classe estimado.'
+      ]],
+      ['Janela do step', [
+        'Árvore de habilidades compacta dentro da janela: clique sobe (levando os pré-requisitos), botão direito desce, Shift vai ao máximo.',
+        'Avaliação do mapa com a build do step: cada monstro principal é simulado (tempo para matar, dano recebido, golpes para cair, EXP pelo nível), com EXP base por hora estimada e aviso de mapa forte ou fraco demais.'
+      ]],
+      ['Guia', [
+        'Gráfico da jornada: uma linha por atributo do Nv 1 ao 175, com os limites dos steps, as trocas de classe e os mapas. Passar o mouse mostra as diferenças do nível; clicar leva o nível do guia até ali.'
+      ]],
+      ['Comparar', [
+        '“⇄ Comparar” mostra dois steps, ou builds salvas na biblioteca, lado a lado: atributos, status e, com um alvo na aba Simulação, DPS, tempo para matar e EXP por hora.'
+      ]],
+      ['Desfazer', [
+        'Botões ↶ e ↷ no topo e atalhos Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z) desfazem e refazem as mudanças na build. Dentro de campos de texto, o Ctrl+Z continua sendo o do campo.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.0', d: '2026-12-06', t: 'Steps e Etapas viram uma coisa só',
     g: [
       ['Steps', [

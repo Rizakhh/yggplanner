@@ -673,3 +673,30 @@ details.gsug{margin-top:10px}details.gsug summary{cursor:pointer;color:var(--gol
 .stpseg{flex-wrap:wrap}
 .stpseg button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
 .stpseg button small{font-size:10px;opacity:.7}
+/* janela do step: árvore compacta e avaliação do mapa */
+.mtree{margin:8px 0;padding:8px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
+.mttabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.mttabs button.on{background:var(--acc,#c9a24a);color:#111}
+.mtgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mtc{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 2px;border-radius:7px;cursor:pointer;opacity:.55;user-select:none}
+.mtc:hover{background:rgba(255,255,255,.06);opacity:1}
+.mtc.got{opacity:1;background:rgba(120,200,140,.10)}
+.mtc.max{background:rgba(230,190,90,.14)}
+.mtc.free b{color:#9bd}
+.mtc img,.mtc .sico{width:28px;height:28px}
+.mtc b{font-size:11px}
+.meval-card{margin:8px 0;padding:10px}
+.meval-card h4{margin:0}
+table.meval tr.hard td{color:#e9a0a0}
+/* gráfico da jornada */
+.jchart{width:100%;height:auto;display:block;cursor:crosshair}
+.jchart .jg{stroke:rgba(255,255,255,.07)}
+.jchart .jt{fill:var(--faint,#888);font-size:9px}
+.jchart .js{fill:#d9c27a;font-weight:600}
+.jchart .jc{fill:#8fd19e}
+.jchart .jl{fill:none;stroke-width:1.8}
+.jchart .jstep{stroke:rgba(217,194,122,.45);stroke-dasharray:3 3}
+.jchart .jcur{stroke:#fff;stroke-width:1.2;opacity:.7}
+.jchart .jhov{stroke:rgba(255,255,255,.35)}
+.jleg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px}
+.jleg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;border-radius:2px}
