@@ -132,6 +132,7 @@
     o.tree = o.tree || {}; o.guides = o.guides || {}; o.sex = o.sex === 'f' ? 'f' : 'm';
     o.caos = Object.assign({ n: {}, side: 'yang', fury: 0 }, o.caos || {}); o.caos.n = o.caos.n || {}; o.caos.jw = o.caos.jw || [];
     o.cons = o.cons || []; o.xsk = o.xsk || {}; o.pet = +o.pet || 0;
+    o.steps = Array.isArray(o.steps) ? o.steps.filter(function (s) { return s && s.st && s.tr; }) : [];
     o.goals = Array.isArray(o.goals) ? o.goals.filter(function (g) { return g && g.t && E.BT[g.t]; }) : [];
     o.freya = Array.isArray(o.freya) ? o.freya : []; o.marabo = Array.isArray(o.marabo) ? o.marabo : [];
     o.stage = o.stage === 0 || o.stage === 1 ? o.stage : 2; o.stages = o.stages && typeof o.stages === 'object' && !Array.isArray(o.stages) ? o.stages : {}; o.stages[o.stage] = null;
@@ -251,7 +252,103 @@
         return h('button', { class: (i === b.stage ? 'on' : '') + (has ? '' : ' nil'), title: has ? 'Equipamentos, atributos, nível e habilidades desta etapa' : 'Ainda vazia: ao abrir, começa como cópia da etapa atual', on: { click: function () { setStage(i); } } }, [n]);
       })),
       h('button', { class: 'ghost sm', title: 'Copia nível, atributos, equipamentos e/ou habilidades desta etapa para outra', on: { click: openStageCopy } }, ['Copiar para…']),
+      h('button', { class: 'sm', title: 'Salva o nível, os atributos e as habilidades atuais como um step de evolução (aba Guia)', on: { click: function () { stepModal(null); } } }, ['＋ Step']),
       h('small', { class: 'mut' }, ['Cada etapa guarda seu próprio nível, atributos, equipamentos e habilidades.'])]);
+  }
+
+  // ---------- steps de evolução: o jogador monta a jornada em passos (faixa de nível, mapa, atributos e habilidades) ----------
+  // cada step guarda uma foto da build no nível final da faixa; vai junto no Exportar e no Link
+  var STN3 = { str: 'FOR', agi: 'AGI', vit: 'VIT', int: 'INT', dex: 'DES', luk: 'SOR' };
+  function stepPts(lv, st) { var tot = E.statPointsTotal(lv, b.cls) + (b.bonusPts || 0), used = E.statSpent(st); return { tot: tot, used: used, free: tot - used }; }
+  function stepSkPts(tr) {
+    return tabsOf().map(function (tb) { var u = 0; tb.sk.forEach(function (s) { if (!s[5]) u += tr[s[0]] || 0; }); return { n: tb.n, u: u, p: tb.pts }; });
+  }
+  function stepSnap(de, ate, map, nota) {
+    var tr = {}; Object.keys(b.tree || {}).forEach(function (a) { if (b.tree[a]) tr[a] = b.tree[a]; });
+    return { de: de, ate: ate, map: map || '', st: cl(b.stats), tr: tr, nota: nota || '' };
+  }
+  function stepDiff(prev, s) {
+    var out = [];
+    E.ST.forEach(function (k) { var d = s.st[k] - (prev ? prev.st[k] : 1); if (d) out.push((d > 0 ? '+' : '') + d + ' ' + STN3[k]); });
+    return out;
+  }
+  function stepSkDiff(prev, s) {
+    var out = [];
+    Object.keys(s.tr).forEach(function (a) { var p = prev ? prev.tr[a] || 0 : 0; if (s.tr[a] > p) out.push({ ae: a, de: p, lv: s.tr[a] }); });
+    return out;
+  }
+  function stepLoad(s) {
+    b.lv = s.ate; E.ST.forEach(function (k) { b.stats[k] = s.st[k]; });
+    var old = b.tree || {}; b.tree = cl(s.tr);
+    Object.keys(old).concat(Object.keys(b.tree)).forEach(function (a) { syncSim(a); });
+    syncHeader(); refresh(true);
+  }
+  function stepModal(idx) {
+    var S = b.steps, old = idx != null ? S[idx] : null, prev = idx != null ? S[idx - 1] : S[S.length - 1];
+    var de = old ? old.de : prev ? Math.min(175, prev.ate + 1) : 1, ate = old ? old.ate : Math.max(de, b.lv), map = old ? old.map : '';
+    var box = h('div');
+    var iDe = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: de, style: 'width:64px' });
+    var iAte = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: ate, style: 'width:64px' });
+    var iNota = h('input', { placeholder: 'Nota do step (opcional): ex. “farmar até liberar a missão do Nv 32”', value: old ? old.nota : '', style: 'flex:1 1 100%' });
+    var mapBt = h('button', { class: 'sm', on: { click: function () { pickMap(function (m) { map = m; setTimeout(function () { openModal(body(), 'wide'); }, 0); }, [+iDe.value || 1, +iAte.value || 1], +iAte.value || 1); } } });
+    function body() {
+      mapBt.textContent = map ? (Y.maps[map] || [map])[0] + ' · ' + map : 'Escolher mapa…';
+      draw();
+      return h('div', null, [h('h3', null, [old ? 'Atualizar step ' + (idx + 1) : 'Adicionar step ' + (S.length + 1)]),
+        h('div', { class: 'row' }, ['Do Nv ', iDe, ' ao Nv ', iAte, h('span', { class: 'grow' }), 'Mapa ', mapBt, map ? h('button', { class: 'sm ghost', on: { click: function () { map = ''; openModal(body(), 'wide'); } } }, ['✕']) : null]),
+        h('div', { class: 'row' }, [iNota]), box,
+        h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: closeModal } }, ['Cancelar']),
+          h('button', { class: 'pri', on: { click: save1 } }, [old ? 'Salvar step ' + (idx + 1) : '＋ Adicionar como step ' + (S.length + 1)])])]);
+    }
+    function draw() {
+      box.innerHTML = '';
+      var L = Math.max(1, Math.min(175, +iAte.value || 1)), p = stepPts(L, b.stats), sk = stepSkPts(b.tree || {});
+      var cur = stepSnap(+iDe.value, L, map, ''), dd = stepDiff(prev, cur), sd = stepSkDiff(prev, cur);
+      box.appendChild(h('div', { class: 'tip' }, ['O step guarda os atributos e as habilidades da build agora (abas Status e Habilidades). Monte a build como ela deve estar no Nv ' + L + ' e salve.']));
+      box.appendChild(h('div', { class: 'stpts' }, [
+        h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok' }, ['Atributos no Nv ' + L + ': ', h('b', null, [fmt(p.used) + ' / ' + fmt(p.tot)]), p.free < 0 ? ' · faltam ' + fmt(-p.free) + ' pontos nesse nível' : p.free ? ' · sobram ' + fmt(p.free) : ' · tudo distribuído']),
+        h('span', null, ['Habilidades: '].concat(sk.map(function (x) { return h('span', { class: 'stsk' + (x.u > x.p ? ' bad' : '') }, [x.n + ' ' + x.u + '/' + x.p]); })))]));
+      box.appendChild(h('div', { class: 'stattr' }, E.ST.map(function (k) { return h('span', null, [h('small', null, [STN3[k]]), h('b', null, [String(b.stats[k])])]); })));
+      if (prev) box.appendChild(h('div', { class: 'tip' }, ['Desde o step anterior: ' + (dd.length ? dd.join(' · ') : 'atributos iguais') + (sd.length ? ' · habilidades: ' + sd.map(function (x) { return skLabel(x.ae) + ' ' + x.de + '→' + x.lv; }).join(', ') : '')]));
+    }
+    iDe.addEventListener('change', draw); iAte.addEventListener('change', draw);
+    function save1() {
+      var a = Math.max(1, Math.min(175, +iDe.value || 1)), z = Math.max(a, Math.min(175, +iAte.value || a));
+      var s = stepSnap(a, z, map, iNota.value.trim());
+      if (old) S[idx] = s; else S.push(s);
+      closeModal(); save(); refresh(true); toast(old ? 'Step ' + (idx + 1) + ' atualizado' : 'Step ' + S.length + ' adicionado');
+    }
+    openModal(body(), 'wide');
+  }
+  function stepsCard() {
+    var S = b.steps;
+    var c = h('div', { class: 'card stcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Meus steps de evolução']), h('span', { class: 'grow' }),
+      h('span', { class: 'tip' }, ['Monte a jornada em passos: faixa de nível, mapa, atributos e habilidades.']),
+      h('button', { class: 'sm pri', on: { click: function () { stepModal(null); } } }, ['＋ Adicionar step'])])]);
+    if (!S.length) { c.appendChild(h('div', { class: 'gbempty' }, ['Nenhum step ainda. Distribua atributos (aba Status) e habilidades (aba Habilidades) para o nível desejado e clique em “＋ Adicionar step”: fica salvo como Step 1, Step 2…']));
+      return c; }
+    var ol = h('ol', { class: 'stlist' });
+    S.forEach(function (s, i) {
+      var prev = S[i - 1], p = stepPts(s.ate, s.st), dd = stepDiff(prev, s), sd = stepSkDiff(prev, s), mp = s.map && Y.maps[s.map];
+      var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv, null); return ch; }));
+      ol.appendChild(h('li', { class: 'stit' }, [
+        h('div', { class: 'sth' }, [h('b', { class: 'stn' }, ['Step ' + (i + 1)]), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]),
+          mp ? h('span', { class: 'stmap', title: 'Ampliar mapa', on: { click: function () { openMapModal(s.map, s.ate); } } }, [mapImg(s.map, 'mthumb'), h('span', null, [mp[0], h('small', null, [s.map])])]) : h('span', { class: 'mut' }, ['sem mapa']),
+          h('span', { class: 'grow' }),
+          h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok', title: 'Pontos de atributo usados / disponíveis no Nv ' + s.ate }, [fmt(p.used) + ' / ' + fmt(p.tot) + ' pts']),
+          h('span', { class: 'stbt' }, [h('button', { class: 'sm', title: 'Aplica o nível, os atributos e as habilidades deste step na build', on: { click: function () { stepLoad(s); toast('Build no Step ' + (i + 1) + ' (Nv ' + s.ate + ')'); } } }, ['Carregar']),
+          h('button', { class: 'sm ghost', title: 'Editar faixa, mapa e nota, salvando os atributos e habilidades atuais da build', on: { click: function () { stepModal(i); } } }, ['✎']),
+          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, -1); save(); refresh(true); } } }, ['↑']),
+          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, 1); save(); refresh(true); } } }, ['↓']),
+          h('button', { class: 'sm ghost', title: 'Remover step', on: { click: function () { if (confirm('Remover o Step ' + (i + 1) + '?')) { S.splice(i, 1); save(); refresh(true); } } } }, ['✕'])])]),
+        h('div', { class: 'stattr' }, E.ST.map(function (k) { return h('span', null, [h('small', null, [STN3[k]]), h('b', null, [String(s.st[k])])]); })),
+        dd.length ? h('div', { class: 'tip' }, [(prev ? 'Desde o step anterior: ' : 'Distribuição: ') + dd.join(' · ')]) : null,
+        sd.length ? sk : null,
+        s.nota ? h('div', { class: 'note ok' }, [h('i', null, ['✦']), s.nota]) : null]));
+    });
+    c.appendChild(ol);
+    c.appendChild(h('div', { class: 'tip' }, ['“Carregar” leva a build para o step (nível, atributos e habilidades) para conferir dano e status. Os pontos de atributo são calculados para o nível final de cada step. Os steps vão junto no Exportar e no Link.']));
+    return c;
   }
 
   // ---------- link curto ----------
@@ -1020,6 +1117,7 @@
     }
     drawRuler();
 
+    t.appendChild(stepsCard());
     var cols = h('div', { class: 'gcols' }); t.appendChild(cols);
     var colL = h('div'), colR = h('div'); cols.appendChild(colL); cols.appendChild(colR);
 

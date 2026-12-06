@@ -4,6 +4,17 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.5', d: '2026-12-05', t: 'Steps de evolução: monte a jornada em passos',
+    g: [
+      ['Guia', [
+        'Novo card “Meus steps de evolução” no topo da aba Guia: distribua atributos (aba Status) e habilidades (aba Habilidades), escolha a faixa de nível e o mapa e clique em “＋ Adicionar step”. A configuração fica salva como Step 1, Step 2, Step 3…',
+        'Ao adicionar, o planner calcula os pontos de atributo disponíveis no nível final do step e mostra quantos sobram ou faltam, além dos pontos usados em cada aba de habilidades.',
+        'Cada step mostra a faixa de nível, o mapa, os atributos, o que mudou desde o step anterior (+5 FOR, Golpe Fulminante 3→10…) e uma nota. Dá para carregar o step na build, editar, mudar a ordem e remover.',
+        'O botão “＋ Step” também aparece na barra das abas Status, Equipamentos, Habilidades e Simulação. Os steps vão junto no Exportar e no Link.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.4', d: '2026-12-05', t: 'Busca de mapa por monstro, autoconjurações na simulação e habilidades das 3ª classes',
     g: [
       ['Guia', [
