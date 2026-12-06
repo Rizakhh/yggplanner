@@ -669,3 +669,7 @@ details.gsug{margin-top:10px}details.gsug summary{cursor:pointer;color:var(--gol
 .lvtip .lvd span{padding:1px 6px;border-radius:5px;background:rgba(120,200,140,.14);color:var(--ok,#8fd19e);font-size:12px}
 .lvtip .lvd span.sk{background:rgba(120,160,230,.14);color:#a9c4f5}
 .lvtip small{color:var(--faint)}
+.reqi{margin:6px 0 0;padding:5px 9px;border-radius:8px;font-size:12px;color:#e8c77a;background:rgba(232,199,122,.08);border:1px solid rgba(232,199,122,.3)}
+.stpseg{flex-wrap:wrap}
+.stpseg button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
+.stpseg button small{font-size:10px;opacity:.7}

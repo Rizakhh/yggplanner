@@ -4,6 +4,20 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.0', d: '2026-12-06', t: 'Steps e Etapas viram uma coisa só',
+    g: [
+      ['Steps', [
+        'As Etapas (Início, Meio e Fim do Jogo) e os Steps do guia viraram um sistema único. Cada step é uma build completa numa faixa de nível: atributos, equipamentos, habilidades, buffs e pet, mais mapa e instrução.',
+        'A barra de Etapas das abas Status, Equipamentos, Habilidades e Simulação virou a barra de steps: clique num step para abrir. O que você muda nas abas vale para o step ativo.',
+        '“＋ Step” cria um step no fim da jornada começando como cópia do step ativo. Na janela você define faixa de nível, mapa e instrução; “Cancelar” descarta o step novo.',
+        'A Árvore do Caos agora é ligada ou desligada por step (✎ do step), no lugar de valer só no Fim do Jogo.',
+        'Comparar status, comparar na simulação e “Copiar para…” passam a usar os steps.',
+        'Pontos de atributo ou de habilidade sobrando não impedem mais salvar o step (dá para guardar pontos); o aviso continua na janela.',
+        'Builds antigas são convertidas sozinhas: cada etapa preenchida vira um step, junto com os steps que já existiam, sem perder nada. Links antigos continuam abrindo.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.8', d: '2026-12-06', t: 'Árvores iguais às do jogo, nível que sobe sozinho e diferenças por nível no guia',
     g: [
       ['Árvores de habilidades', [
