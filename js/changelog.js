@@ -4,6 +4,22 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.7', d: '2026-12-05', t: 'Steps completos, guia seguindo os steps e loot dos monstros',
+    g: [
+      ['Steps', [
+        'Para salvar um step agora é preciso gastar todos os pontos de atributo do nível final, gastar os pontos de habilidade liberados até esse nível, escolher o mapa e escrever uma instrução. O botão mostra o que falta e só libera quando está tudo certo.',
+        'Pontos de habilidade por nível: cada aba libera os pontos ao longo da faixa de níveis dela no guia (editável em Guia > Editar guia).'
+      ]],
+      ['Guia', [
+        'O nível do guia acompanha o nível da build e vai para o nível final do step ao salvar ou carregar um step.',
+        'A rota de mapas se monta sozinha a partir dos steps: cada step com mapa entra na rota com a faixa de nível e a instrução dele.',
+        '“Atributos por nível” agora segue os seus steps (o step que cobre o nível do guia) ou, sem steps, os atributos da aba Status. A ordem sugerida do guia padrão virou uma referência recolhida, editável, com “Copiar da aba Status”.',
+        'Nos mapas, os monstros ficam sempre em ordem de quantidade, depois EXP base, depois EXP no nível do guia.',
+        'Passar o mouse num monstro mostra a tabela de drops (loot), com a chance de cada item, lida da wiki do YggIdle.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.6', d: '2026-12-05', t: 'Bênçãos de Freya e Influência de Marabô dentro da build',
     g: [
       ['Árvores', [

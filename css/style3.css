@@ -654,3 +654,10 @@ select.offpool option.offpool{color:#b98cf0}
 .stpts{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .stsk{margin-right:8px}.stsk.bad,.stpts .bad,.sth .bad{color:#e06c6c}.sth .warn,.stpts .warn{color:#e6c86b}.sth .ok,.stpts .ok{color:#74b85a}
 .stbt{display:inline-flex;gap:4px;flex-wrap:nowrap}
+/* loot no hover do monstro */
+table.loot{border-collapse:collapse;margin-top:6px;font-size:12px;min-width:220px}
+table.loot th{text-align:left;color:var(--faint);font-weight:600;padding:2px 6px}
+table.loot td{padding:2px 6px;border-top:1px solid rgba(255,255,255,.06)}table.loot td.n{text-align:right}
+table.loot tr.rare td{color:#e8c477}
+.stnota{width:100%;min-height:54px}.stprob{margin:6px 0}
+details.gsug{margin-top:10px}details.gsug summary{cursor:pointer;color:var(--gold)}

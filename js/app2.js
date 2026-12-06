@@ -260,8 +260,33 @@
   // cada step guarda uma foto da build no nível final da faixa; vai junto no Exportar e no Link
   var STN3 = { str: 'FOR', agi: 'AGI', vit: 'VIT', int: 'INT', dex: 'DES', luk: 'SOR' };
   function stepPts(lv, st) { var tot = E.statPointsTotal(lv, b.cls) + (b.bonusPts || 0), used = E.statSpent(st); return { tot: tot, used: used, free: tot - used }; }
-  function stepSkPts(tr) {
-    return tabsOf().map(function (tb) { var u = 0; tb.sk.forEach(function (s) { if (!s[5]) u += tr[s[0]] || 0; }); return { n: tb.n, u: u, p: tb.pts }; });
+  // pontos de habilidade: cada aba libera os pontos ao longo da faixa de níveis dela no guia (editável no Guia > Editar)
+  function stepSkPts(tr, L) {
+    var T = tabsOf(), RG = skRanges(T, guide());
+    return T.map(function (tb, i) {
+      var u = 0; tb.sk.forEach(function (s) { if (!s[5]) u += tr[s[0]] || 0; });
+      var r = RG[i], p = tb.pts, got = 0;
+      for (var k = 1; k <= p; k++) if (Math.round(r[0] + (r[1] - r[0]) * (k - 1) / Math.max(1, p - 1)) <= (L || 175)) got++;
+      return { n: tb.n, u: u, p: p, av: got, r: r };
+    });
+  }
+  // o que impede salvar o step: pontos sobrando ou a mais, mapa e instrução
+  function stepProblems(L, st, tr, map, nota) {
+    var out = [], p = stepPts(L, st), minC = Infinity;
+    E.ST.forEach(function (k) { if (st[k] < E.STAT_MAX) minC = Math.min(minC, E.statCost(st[k])); });
+    if (p.free < 0) out.push('Atributos: ' + fmt(-p.free) + ' ponto(s) a mais do que o Nv ' + L + ' dá. Tire pontos na aba Status.');
+    else if (p.free >= minC) out.push('Atributos: ainda sobram ' + fmt(p.free) + ' ponto(s) no Nv ' + L + '. Distribua na aba Status.');
+    var sk = stepSkPts(tr, L), su = 0, sa = 0; sk.forEach(function (x) { su += x.u; sa += x.av; });
+    if (su > sa) out.push('Habilidades: ' + (su - sa) + ' ponto(s) a mais do que o Nv ' + L + ' libera. Tire pontos na aba Habilidades.');
+    else if (su < sa) out.push('Habilidades: ainda sobram ' + (sa - su) + ' ponto(s) no Nv ' + L + '. Distribua na aba Habilidades.');
+    if (!map) out.push('Escolha o mapa onde o personagem upa neste step.');
+    if (!nota || nota.trim().length < 5) out.push('Escreva uma instrução para o step (o que fazer, o que priorizar).');
+    return out;
+  }
+  // a rota de mapas do guia acompanha os steps: cada step com mapa vira um mapa da rota na faixa de nível dele
+  function stepsToGuide() {
+    var w = gw(); w.maps = (w.maps || []).filter(function (e) { return !e.st; });
+    (b.steps || []).forEach(function (s, i) { if (s.map) w.maps.push({ m: s.map, de: s.de, ate: s.ate, nota: 'Step ' + (i + 1) + (s.nota ? ': ' + s.nota : ''), st: 1 }); });
   }
   function stepSnap(de, ate, map, nota) {
     var tr = {}; Object.keys(b.tree || {}).forEach(function (a) { if (b.tree[a]) tr[a] = b.tree[a]; });
@@ -281,7 +306,7 @@
     b.lv = s.ate; E.ST.forEach(function (k) { b.stats[k] = s.st[k]; });
     var old = b.tree || {}; b.tree = cl(s.tr);
     Object.keys(old).concat(Object.keys(b.tree)).forEach(function (a) { syncSim(a); });
-    syncHeader(); refresh(true);
+    gLv = s.ate; syncHeader(); refresh(true);
   }
   function stepModal(idx) {
     var S = b.steps, old = idx != null ? S[idx] : null, prev = idx != null ? S[idx - 1] : S[S.length - 1];
@@ -289,33 +314,38 @@
     var box = h('div');
     var iDe = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: de, style: 'width:64px' });
     var iAte = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: ate, style: 'width:64px' });
-    var iNota = h('input', { placeholder: 'Nota do step (opcional): ex. “farmar até liberar a missão do Nv 32”', value: old ? old.nota : '', style: 'flex:1 1 100%' });
+    var iNota = h('textarea', { class: 'stnota', placeholder: 'Instrução do step (obrigatória): ex. “upar no mapa até o Nv 32, priorizando FOR e Golpe Fulminante; fazer a missão de liberação do T2”' }, [old ? old.nota : '']);
+    var msg = h('div', { class: 'stprob' }), saveBt = h('button', { class: 'pri', on: { click: function () { save1(); } } });
     var mapBt = h('button', { class: 'sm', on: { click: function () { pickMap(function (m) { map = m; setTimeout(function () { openModal(body(), 'wide'); }, 0); }, [+iDe.value || 1, +iAte.value || 1], +iAte.value || 1); } } });
     function body() {
       mapBt.textContent = map ? (Y.maps[map] || [map])[0] + ' · ' + map : 'Escolher mapa…';
       draw();
       return h('div', null, [h('h3', null, [old ? 'Atualizar step ' + (idx + 1) : 'Adicionar step ' + (S.length + 1)]),
         h('div', { class: 'row' }, ['Do Nv ', iDe, ' ao Nv ', iAte, h('span', { class: 'grow' }), 'Mapa ', mapBt, map ? h('button', { class: 'sm ghost', on: { click: function () { map = ''; openModal(body(), 'wide'); } } }, ['✕']) : null]),
-        h('div', { class: 'row' }, [iNota]), box,
-        h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: closeModal } }, ['Cancelar']),
-          h('button', { class: 'pri', on: { click: save1 } }, [old ? 'Salvar step ' + (idx + 1) : '＋ Adicionar como step ' + (S.length + 1)])])]);
+        h('div', { class: 'row' }, [iNota]), box, msg,
+        h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: closeModal } }, ['Cancelar']), saveBt])]);
     }
     function draw() {
       box.innerHTML = '';
-      var L = Math.max(1, Math.min(175, +iAte.value || 1)), p = stepPts(L, b.stats), sk = stepSkPts(b.tree || {});
+      var L = Math.max(1, Math.min(175, +iAte.value || 1)), p = stepPts(L, b.stats), sk = stepSkPts(b.tree || {}, L);
       var cur = stepSnap(+iDe.value, L, map, ''), dd = stepDiff(prev, cur), sd = stepSkDiff(prev, cur);
       box.appendChild(h('div', { class: 'tip' }, ['O step guarda os atributos e as habilidades da build agora (abas Status e Habilidades). Monte a build como ela deve estar no Nv ' + L + ' e salve.']));
       box.appendChild(h('div', { class: 'stpts' }, [
         h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok' }, ['Atributos no Nv ' + L + ': ', h('b', null, [fmt(p.used) + ' / ' + fmt(p.tot)]), p.free < 0 ? ' · faltam ' + fmt(-p.free) + ' pontos nesse nível' : p.free ? ' · sobram ' + fmt(p.free) : ' · tudo distribuído']),
-        h('span', null, ['Habilidades: '].concat(sk.map(function (x) { return h('span', { class: 'stsk' + (x.u > x.p ? ' bad' : '') }, [x.n + ' ' + x.u + '/' + x.p]); })))]));
+        h('span', null, ['Habilidades no Nv ' + L + ': '].concat(sk.map(function (x) { return h('span', { class: 'stsk ' + (x.u > x.av ? 'bad' : x.u < x.av ? 'warn' : 'ok'), title: 'Esta aba libera ' + x.p + ' pontos do Nv ' + x.r[0] + ' ao ' + x.r[1] + ' (faixa editável no Guia > Editar guia)' }, [x.n + ' ' + x.u + '/' + x.av]); })))]));
       box.appendChild(h('div', { class: 'stattr' }, E.ST.map(function (k) { return h('span', null, [h('small', null, [STN3[k]]), h('b', null, [String(b.stats[k])])]); })));
+      var pr = stepProblems(L, b.stats, b.tree || {}, map, iNota.value);
+      msg.innerHTML = ''; pr.forEach(function (x) { msg.appendChild(h('div', { class: 'reqw' }, ['⚠ ' + x])); });
+      saveBt.disabled = !!pr.length; saveBt.textContent = pr.length ? 'Falta ' + pr.length + ' item(ns) para salvar' : old ? 'Salvar step ' + (idx + 1) : '＋ Adicionar como step ' + (S.length + 1);
       if (prev) box.appendChild(h('div', { class: 'tip' }, ['Desde o step anterior: ' + (dd.length ? dd.join(' · ') : 'atributos iguais') + (sd.length ? ' · habilidades: ' + sd.map(function (x) { return skLabel(x.ae) + ' ' + x.de + '→' + x.lv; }).join(', ') : '')]));
     }
-    iDe.addEventListener('change', draw); iAte.addEventListener('change', draw);
+    iDe.addEventListener('change', draw); iAte.addEventListener('change', draw); iNota.addEventListener('input', draw);
     function save1() {
       var a = Math.max(1, Math.min(175, +iDe.value || 1)), z = Math.max(a, Math.min(175, +iAte.value || a));
       var s = stepSnap(a, z, map, iNota.value.trim());
+      if (stepProblems(z, s.st, s.tr, s.map, s.nota).length) { draw(); return; }
       if (old) S[idx] = s; else S.push(s);
+      stepsToGuide(); gLv = z;
       closeModal(); save(); refresh(true); toast(old ? 'Step ' + (idx + 1) + ' atualizado' : 'Step ' + S.length + ' adicionado');
     }
     openModal(body(), 'wide');
@@ -338,9 +368,9 @@
           h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok', title: 'Pontos de atributo usados / disponíveis no Nv ' + s.ate }, [fmt(p.used) + ' / ' + fmt(p.tot) + ' pts']),
           h('span', { class: 'stbt' }, [h('button', { class: 'sm', title: 'Aplica o nível, os atributos e as habilidades deste step na build', on: { click: function () { stepLoad(s); toast('Build no Step ' + (i + 1) + ' (Nv ' + s.ate + ')'); } } }, ['Carregar']),
           h('button', { class: 'sm ghost', title: 'Editar faixa, mapa e nota, salvando os atributos e habilidades atuais da build', on: { click: function () { stepModal(i); } } }, ['✎']),
-          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, -1); save(); refresh(true); } } }, ['↑']),
-          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, 1); save(); refresh(true); } } }, ['↓']),
-          h('button', { class: 'sm ghost', title: 'Remover step', on: { click: function () { if (confirm('Remover o Step ' + (i + 1) + '?')) { S.splice(i, 1); save(); refresh(true); } } } }, ['✕'])])]),
+          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, -1); stepsToGuide(); save(); refresh(true); } } }, ['↑']),
+          h('button', { class: 'sm ghost', on: { click: function () { moveIt(S, i, 1); stepsToGuide(); save(); refresh(true); } } }, ['↓']),
+          h('button', { class: 'sm ghost', title: 'Remover step', on: { click: function () { if (confirm('Remover o Step ' + (i + 1) + '?')) { S.splice(i, 1); stepsToGuide(); save(); refresh(true); } } } }, ['✕'])])]),
         h('div', { class: 'stattr' }, E.ST.map(function (k) { return h('span', null, [h('small', null, [STN3[k]]), h('b', null, [String(s.st[k])])]); })),
         dd.length ? h('div', { class: 'tip' }, [(prev ? 'Desde o step anterior: ' : 'Distribuição: ') + dd.join(' · ')]) : null,
         sd.length ? sk : null,
@@ -883,7 +913,7 @@
   }
   function skName(x) { return skLabel(x); }
   // ----- guia: dados (padrão do planner ou personalizado pelo usuário, salvo na build) -----
-  var gEdit = false, gLv = null, gNote = null, GC = {};
+  var gEdit = false, gLv = null, gLvB = null, gNote = null, GC = {};
   // etapas da rota pelas missões de liberação de tier (Nv 32, 65 e 99); só agrupam, não limitam o nível do mapa
   var GBANDS = [[1, 31, 'Mapas T1'], [32, 64, 'Nv 32: missão libera o T2'], [65, 98, 'Nv 65: missão libera o T3'], [99, 175, 'Nv 99: missão libera o T4']];
   // a rota do guia começa vazia: quem monta o guia escolhe os mapas de cada faixa
@@ -989,16 +1019,32 @@
     mob.forEach(function (r) { var m = Y.monById[r[0]]; if (!m || !(m.lv > 0)) return; var q = r[1] || 1; w += q; s += q * expPct(pl, m.lv); });
     return w ? Math.round(s / w) : null;
   }
+  // tabela de drops do monstro (wiki do YggIdle, data/drops.js)
+  function lootTable(id) {
+    var L = (Y.drops || {})[id];
+    if (!L || !L.length) return h('div', { class: 'tip' }, [Y.drops ? 'Sem drops na wiki.' : '']);
+    var tb = h('table', { class: 'loot' }, [h('tr', null, [h('th', null, ['Drop']), h('th', null, ['Chance'])])]);
+    L.slice().sort(function (a, c) { return c[1] - a[1]; }).forEach(function (d) {
+      var it = Y.itemById[d[0]], n = (Y.dropNames || {})[d[0]] || (it && it.n) || '#' + d[0];
+      tb.appendChild(h('tr', { class: d[1] <= 0.1 ? 'rare' : '' }, [h('td', null, [n]), h('td', { class: 'n' }, [fmt(d[1], d[1] < 1 ? 2 : 1) + '%'])]));
+    });
+    return tb;
+  }
   function mobTable(mob, full, pl) {
     var hasPl = pl > 0;
     var tb = h('table', { class: 'mobt' }, [h('tr', null, [h('th', null, ['Monstro']), h('th', null, ['Qtd.']), h('th', null, ['EXP base']), h('th', null, ['EXP classe']),
       hasPl ? h('th', { title: 'Quanto da EXP do monstro o personagem recebe no Nv ' + pl + ', pela diferença de nível' }, ['EXP no Nv ' + pl]) : null])]);
+    // ordem: quantidade > EXP base > EXP no nível do guia
+    mob = mob.slice().sort(function (a, c) {
+      var ma = Y.monById[a[0]] || {}, mc = Y.monById[c[0]] || {};
+      return ((c[1] || 0) - (a[1] || 0)) || ((c[2] || 0) - (a[2] || 0)) || (hasPl ? ((mc.lv > 0 ? expPct(pl, mc.lv) : 0) - (ma.lv > 0 ? expPct(pl, ma.lv) : 0)) : 0);
+    });
     mob.slice(0, full ? 99 : 5).forEach(function (r) {
       var m = Y.monById[r[0]] || { n: '#' + r[0], lv: '?', ele: '' };
       var tr = h('tr', null, [h('td', null, [h('span', { class: 'mcell' }, [h('span', { class: 'mbox' }, [mobImg(r[0])]), h('span', null, [h('b', null, [m.n]), h('small', null, ['Nv ' + m.lv + (m.ele ? ' · ' + m.ele + ' ' + (m.el || '') : '') + (m.race ? ' · ' + m.race : '')])])])]),
         h('td', { class: 'n' }, [fmt(r[1])]), h('td', { class: 'n xb' }, [fmt(r[2])]), h('td', { class: 'n xj' }, [fmt(r[3])]),
         hasPl ? h('td', { class: 'n' }, [m.lv > 0 ? expChip(pl, m.lv) : '—']) : null]);
-      tipOn(tr, function () { return h('div', null, [h('b', null, [m.n]), h('div', { class: 'tip' }, ['HP ' + fmt(m.hp) + ' · DEF ' + (m.def || 0) + ' · MDEF ' + (m.mdef || 0) + ' · ' + (m.size || '')])]); });
+      tipOn(tr, function () { return h('div', { class: 'stip' }, [h('b', null, [m.n]), h('div', { class: 'tip' }, ['HP ' + fmt(m.hp) + ' · DEF ' + (m.def || 0) + ' · MDEF ' + (m.mdef || 0) + ' · ' + (m.size || '')]), lootTable(r[0])]); });
       tb.appendChild(tr);
     });
     if (!mob.length) tb.appendChild(h('tr', null, [h('td', { colspan: hasPl ? 5 : 4, class: 'mut' }, ['Sem dados de monstros na wiki.'])]));
@@ -1061,7 +1107,7 @@
   }
   function tabGuide(t) {
     var cl = Y.classById[b.cls], g0 = Y.guideFor(b.cls), G = guide(), col = Y.lineColor(b.cls), custom = !!b.guides[b.cls];
-    if (gLv == null) gLv = b.lv;
+    if (gLv == null || gLvB !== b.lv) { if (gLvB !== b.lv || gLv == null) gLv = b.lv; gLvB = b.lv; }
     var L = gLv;
     var dots = h('span', { class: 'diff', title: 'Dificuldade' }); for (var i = 1; i <= 3; i++) dots.appendChild(h('i', { class: i <= (g0.diff || 1) ? 'on' : '' }));
     var nTut = tutCount(b.cls);
@@ -1255,20 +1301,43 @@
 
     // atributos por nível
     var c2 = h('div', { class: 'card' }, [h('div', { class: 'ch' }, [h('h3', null, ['Atributos por nível']), h('span', { class: 'grow' }),
-      h('button', { class: 'sm pri', on: { click: function () { var d = distAt(G.plan, L); b.lv = L; E.ST.forEach(function (k) { b.stats[k] = d.st[k]; }); syncHeader(); refresh(true); toast('Build ajustada para o nível ' + L); } } }, ['Aplicar na build'])])]);
+      h('button', { class: 'sm pri', title: 'Leva a build para o nível do guia com os atributos mostrados', on: { click: function () { var a = attrAt(L); b.lv = L; E.ST.forEach(function (k) { b.stats[k] = a.st[k]; }); syncHeader(); refresh(true); toast('Build ajustada para o nível ' + L); } } }, ['Aplicar na build'])])]);
     c2.appendChild(distBox); colR.appendChild(c2);
+    // atributos no nível L: pelos seus steps (o step que cobre o nível) ou, sem steps, pelo que está na aba Status
+    function attrAt(Lv) {
+      var S = b.steps || [], pick = null;
+      S.forEach(function (s, i) { if (s.de <= Lv && (!pick || s.de >= pick.s.de)) pick = { s: s, i: i }; });
+      if (pick) return { st: pick.s.st, src: 'Step ' + (pick.i + 1) + ' (Nv ' + pick.s.de + '–' + pick.s.ate + ')', lv: pick.s.ate, i: pick.i };
+      if (S.length) { var st0 = {}; E.ST.forEach(function (k) { st0[k] = 1; }); return { st: st0, src: 'antes do Step 1 (Nv ' + S[0].de + ')', lv: Lv, i: -1 }; }
+      return { st: b.stats, src: 'sua build (aba Status, Nv ' + b.lv + ')', lv: b.lv, i: -1, build: 1 };
+    }
     function drawDist() {
       distBox.innerHTML = '';
-      var d = distAt(G.plan, L), used = d.tot - d.free, lvs = stepLevels(G.plan);
-      distBox.appendChild(h('div', { class: 'dsum' }, [h('span', null, ['Nível ', h('b', null, [String(L)])]), h('span', null, ['Pontos ', h('b', null, [fmt(used) + ' / ' + fmt(d.tot)])]), h('span', { class: d.free ? 'warn' : 'ok' }, [d.cur < 0 ? (d.free ? d.free + ' livres (plano concluído, adicione passos)' : 'plano concluído') : d.free + ' guardados para o próximo passo'])]));
+      var a = attrAt(L), tot = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0), used = E.statSpent(a.st), free = tot - used, S = b.steps || [];
+      distBox.appendChild(h('div', { class: 'dsum' }, [h('span', null, ['Nível ', h('b', null, [String(L)])]), h('span', null, ['Pontos ', h('b', null, [fmt(used) + ' / ' + fmt(tot)])]),
+        h('span', { class: free < 0 ? 'bad' : free ? 'warn' : 'ok' }, [free < 0 ? 'faltam ' + fmt(-free) + ' neste nível' : free ? fmt(free) + ' livres' : 'tudo distribuído'])]));
+      distBox.appendChild(h('div', { class: 'tip' }, ['Fonte: ' + a.src + '.']));
+      var fin = {}; E.ST.forEach(function (k) { fin[k] = Math.max(b.stats[k] || 1, a.st[k] || 1); S.forEach(function (s) { fin[k] = Math.max(fin[k], s.st[k] || 1); }); });
       E.ST.forEach(function (k) {
-        var v = d.st[k], fin = 1; G.plan.forEach(function (p) { if (p[0] === k) fin = Math.max(fin, p[1]); });
-        distBox.appendChild(h('div', { class: 'sbar' }, [h('b', null, [STN[k]]), h('div', { class: 'track' }, [h('em', { style: 'width:' + (fin / E.STAT_MAX * 100) + '%' }), h('i', { style: 'width:' + (v / E.STAT_MAX * 100) + '%' }), h('u', { style: 'left:' + (b.stats[k] / 120 * 100) + '%', title: 'Sua build: ' + b.stats[k] })]), h('span', null, [String(v)])]));
+        var v = a.st[k] || 1;
+        distBox.appendChild(h('div', { class: 'sbar' }, [h('b', null, [STN[k]]), h('div', { class: 'track' }, [h('em', { style: 'width:' + (fin[k] / E.STAT_MAX * 100) + '%' }), h('i', { style: 'width:' + (v / E.STAT_MAX * 100) + '%' }), h('u', { style: 'left:' + ((b.stats[k] || 1) / E.STAT_MAX * 100) + '%' })]), h('span', { class: 'sv' }, [String(v)])]));
       });
-      var ul = h('ol', { class: 'plan' });
+      if (S.length) {
+        var ol = h('ol', { class: 'plan' });
+        S.forEach(function (s, i) {
+          var prev = S[i - 1], dd = stepDiff(prev, s), on = a.i === i;
+          ol.appendChild(h('li', { class: on ? 'now' : s.ate < L ? 'done' : '', title: 'Clique para ir ao nível ' + s.ate, style: 'cursor:pointer', on: { click: function () { gLv = s.ate; drawTab(); } } },
+            [h('span', { class: 'pst' }, ['Step ' + (i + 1) + ': ' + (dd.length ? dd.join(' · ') : 'sem mudança')]), h('span', { class: 'plv' }, ['Nv ' + s.de + '–' + s.ate])]));
+        });
+        distBox.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Seus steps (o que cada um sobe):'])); distBox.appendChild(ol);
+      } else {
+        distBox.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Sem steps: mostra os atributos da aba Status. Para planejar nível a nível, crie steps no card “Meus steps de evolução”.']));
+      }
+      // ordem sugerida do guia padrão: fica como referência, recolhida, e pode ser editada ou aplicada
+      var d = distAt(G.plan, L), lvs = stepLevels(G.plan), ul = h('ol', { class: 'plan' });
       G.plan.forEach(function (p, i) {
-        var st = i < d.cur || d.cur < 0 ? 'done' : i === d.cur ? 'now' : '';
-        var li = h('li', { class: st }, [h('span', { class: 'pst' }, [STN[p[0]] + ' ' + p[1]]), h('span', { class: 'plv' }, [lvs[i] ? 'Nv ' + lvs[i] : 'após 175'])]);
+        var stt = i < d.cur || d.cur < 0 ? 'done' : i === d.cur ? 'now' : '';
+        var li = h('li', { class: stt }, [h('span', { class: 'pst' }, [STN[p[0]] + ' ' + p[1]]), h('span', { class: 'plv' }, [lvs[i] ? 'Nv ' + lvs[i] : 'após 175'])]);
         if (gEdit) {
           var W = gw().plan[i], ss = h('select', { on: { change: function (ev) { W[0] = ev.target.value; gSave(); } } });
           E.ST.forEach(function (k) { ss.appendChild(h('option', { value: k, selected: k === p[0] }, [STN[k]])); });
@@ -1280,11 +1349,15 @@
         }
         ul.appendChild(li);
       });
-      distBox.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Ordem de distribuição (cada passo sobe o atributo até o valor indicado):']));
-      distBox.appendChild(ul);
-      if (gEdit) distBox.appendChild(h('button', { class: 'sm', on: { click: function () { var last = G.plan[G.plan.length - 1]; gw().plan.push([last ? last[0] : 'str', Math.min(E.STAT_MAX, (last ? last[1] : 1) + 10)]); gSave(); } } }, ['+ Adicionar passo']));
+      var det = h('details', { class: 'gsug', open: gEdit }, [h('summary', null, ['Ordem sugerida (referência editável)']),
+        h('div', { class: 'tip' }, ['Cada passo sobe o atributo até o valor indicado; o nível é quando os pontos alcançam. Edite o guia para mudar, ou copie a sua build para cá.']),
+        h('div', { class: 'row' }, [h('button', { class: 'sm', title: 'Monta a ordem sugerida a partir dos atributos da aba Status', on: { click: function () { var pl = []; E.ST.forEach(function (k) { if (b.stats[k] > 1) pl.push([k, b.stats[k]]); }); gw().plan = pl; gSave(); toast('Ordem sugerida copiada da aba Status'); } } }, ['Copiar da aba Status']),
+          h('button', { class: 'sm ghost', title: 'Aplica na build os atributos da ordem sugerida no nível do guia', on: { click: function () { b.lv = L; E.ST.forEach(function (k) { b.stats[k] = d.st[k]; }); syncHeader(); refresh(true); } } }, ['Aplicar a sugestão (Nv ' + L + ')'])]),
+        ul]);
+      if (gEdit) det.appendChild(h('button', { class: 'sm', on: { click: function () { var last = G.plan[G.plan.length - 1]; gw().plan.push([last ? last[0] : 'str', Math.min(E.STAT_MAX, (last ? last[1] : 1) + 10)]); gSave(); } } }, ['+ Adicionar passo']));
+      distBox.appendChild(det);
       if (G.traits && G.traits.length) distBox.appendChild(h('div', { class: 'tip' }, ['Traços (Nv 100+): ' + G.traits.map(function (s) { return TRN[s[0]] + ' ' + s[1]; }).join(' · ')]));
-      distBox.appendChild(h('div', { class: 'tip' }, ['Barra clara: meta final. Barra cheia: valor nesse nível. Marcador: sua build atual.']));
+      distBox.appendChild(h('div', { class: 'tip' }, ['Barra clara: maior valor planejado. Barra cheia: valor nesse nível. Marcador: sua build atual (aba Status).']));
       drawSk();
     }
     drawDist();
