@@ -4,6 +4,16 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.6', d: '2026-12-05', t: 'Bênçãos de Freya e Influência de Marabô dentro da build',
+    g: [
+      ['Árvores', [
+        'A aba “Árvore do Caos” da build virou “Árvores”, com três abas: Árvore do Caos, Bênçãos de Freya e Influência de Marabô. Freya e Marabô agora são marcadas direto na build, no mesmo mapa da página Árvores, com o resumo do que a marcação dá e o custo.',
+        'A marcação de Freya e Marabô fica na build e vai junto no Salvar, no Exportar e no Link. “Usar preset” traz um preset da conta para a build e “Salvar como preset” leva a marcação da build para os presets da conta.',
+        'A página Árvores do topo continua guardando a marcação da conta e os presets, separada das builds. As resistências da Influência de Marabô entram nos status no Inferno e no Abismo.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.5', d: '2026-12-05', t: 'Steps de evolução: monte a jornada em passos',
     g: [
       ['Guia', [

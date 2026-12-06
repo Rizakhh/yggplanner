@@ -2968,7 +2968,36 @@
   }
   var cView = null, cFind = '';
   var cDragNow = null;
-  function tabCaos(t) { tabCaos0(t); if (!TM) t.appendChild(buildTreesCard()); }
+  // aba Árvores da build: Árvore do Caos, Bênçãos de Freya e Influência de Marabô desta build (a página Árvores guarda as da conta)
+  var bTreeView = 'caos';
+  function tabCaos(t) {
+    if (TM) { tabCaos0(t); return; }
+    t.appendChild(h('nav', { class: 'tabs ttabs btabs' }, Object.keys(TKIND).map(function (k) {
+      var n = k === 'caos' ? Object.keys((b.caos || {}).n || {}).length : (b[k] || []).length;
+      return h('button', { class: k === bTreeView ? 'on' : '', on: { click: function () { bTreeView = k; drawTab(); } } }, [TKIND[k], h('small', null, [' ' + n])]);
+    })));
+    if (bTreeView === 'caos') { tabCaos0(t); return; }
+    buildTreeEditor(t, bTreeView);
+  }
+  function buildTreeEditor(t, kind) {
+    var ids = b[kind] || [];
+    function upd(nw) { b[kind] = nw; save(); refresh(true); }
+    var P = ACC[kind].presets;
+    var sel = h('select', { class: 'psel' }, [h('option', { value: '' }, [P.length ? 'Presets da conta (' + P.length + ')…' : 'Nenhum preset na conta'])].concat(P.map(function (p, i) { return h('option', { value: i }, [p.n + ' · ' + p.d.length + ' nó(s)']); })));
+    var top = h('div', { class: 'card' }, [h('div', { class: 'ch' }, [h('h3', null, [TKIND[kind] + ' desta build']), h('span', { class: 'grow' }), kind === 'marabo' ? zoneSel() : null,
+      sel,
+      h('button', { class: 'sm', title: 'Troca a marcação desta build pelo preset escolhido', on: { click: function () {
+        if (sel.value === '') { toast('Escolha um preset'); return; } var p = P[+sel.value];
+        if (ids.length && !confirm('Trocar a marcação desta build pelo preset “' + p.n + '”?')) return; upd(cl(p.d)); toast('Preset “' + p.n + '” na build'); } } }, ['Usar preset']),
+      h('button', { class: 'sm', title: 'Guarda a marcação desta build como um preset da conta (página Árvores)', on: { click: function () {
+        if (!ids.length) { toast('Nada marcado'); return; } if (P.length >= PRESET_MAX) { toast('Limite de ' + PRESET_MAX + ' presets nesta árvore'); return; }
+        var n = prompt('Nome do preset:', b.name || ''); if (n === null) return; P.push({ n: n.trim() || b.name || 'Preset ' + (P.length + 1), d: cl(ids), ts: Date.now() }); acctSave(); drawTab(); toast('Preset salvo na conta'); } } }, ['Salvar como preset']),
+      h('button', { class: 'sm ghost', on: { click: function () { if (ids.length && confirm('Desmarcar tudo em ' + TKIND[kind] + ' desta build?')) upd([]); } } }, ['Desmarcar tudo'])])]);
+    top.appendChild(kind === 'freya' ? freyaEditor(ids, upd) : maraboEditor(ids, upd));
+    t.appendChild(top);
+    var cols = h('div', { class: 'gcols' }); (kind === 'freya' ? freyaSummary(ids) : maraboSummary(ids)).forEach(function (x) { cols.appendChild(x); }); t.appendChild(cols);
+    t.appendChild(h('div', { class: 'tip' }, ['Esta marcação é da build e vai junto no Salvar, no Exportar e no Link. A página Árvores (no topo) continua guardando a marcação da conta e os presets.']));
+  }
   function tabCaos0(t) {
     var pts = cPts(), F = ascFor(b), asc = CA.nodes.filter(function (n) { return n.t === 'ascensao' && cHas(n.i); }).length;
     var zeny = 0; Object.keys(b.caos.n).forEach(function (id) { if (CN[id]) zeny += CN[id].z || 0; });
