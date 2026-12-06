@@ -4,6 +4,15 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.3', d: '2026-12-06', t: 'Novo layout da aba Guia',
+    g: [
+      ['Guia', [
+        'Habilidades por nível agora fica na coluna do meio, logo abaixo de Atributos por nível.',
+        'O gráfico da jornada passou para o fim da página.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.2', d: '2026-12-06', t: 'Tempo por step, celular, tour de primeiro uso e base do projeto reorganizada',
     g: [
       ['Tempo estimado', [

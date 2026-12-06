@@ -1519,7 +1519,6 @@
     drawRuler();
 
     t.appendChild(stepsCard());
-    t.appendChild(journeyCard());
     // gráfico da jornada: atributos nível a nível (pelos steps ou pela ordem do guia), limites dos steps, trocas de classe e mapas
     function journeyCard() {
       var W = 720, H = 230, X0 = 34, X1 = W - 10, Y0 = 14, Y1 = H - 46, S = b.steps || [], step = 2, pts = [];
@@ -1689,12 +1688,11 @@
     drawSk();
     if (gEdit && all.length) c1.appendChild(h('button', { class: 'sm', on: { click: function () { gw().ordem.push([all[0].ae, 1, '']); gSave(); } } }, ['+ Adicionar habilidade']));
     if ((g0.rot || []).length) c1.appendChild(h('div', { class: 'rotline' }, [h('small', null, ['Rotação de combate: ']), h('span', null, [g0.rot.map(skName).join(' → ')])]));
-    colL.appendChild(c1);
 
     // atributos por nível
     var c2 = h('div', { class: 'card' }, [h('div', { class: 'ch' }, [h('h3', null, ['Atributos por nível']), h('span', { class: 'grow' }),
       h('button', { class: 'sm pri', title: 'Leva a build para o nível do guia com os atributos mostrados', on: { click: function () { var a = attrAt(L); if (a.i >= 0) { setStep(a.i); return; } b.lv = L; E.ST.forEach(function (k) { b.stats[k] = a.st[k]; }); syncHeader(); refresh(true); toast('Build ajustada para o nível ' + L); } } }, ['Aplicar na build'])])]);
-    c2.appendChild(distBox); colR.appendChild(c2);
+    c2.appendChild(distBox); colR.appendChild(c2); colR.appendChild(c1); // habilidades por nível logo abaixo dos atributos
     // atributos no nível L: pelos seus steps (o step que cobre o nível) ou, sem steps, pelo que está na aba Status
     function attrAt(Lv) {
       var S = b.steps || [], pick = null;
@@ -1778,6 +1776,7 @@
     ta.addEventListener('input', function () { gw().notas = ta.value; save(); });
     c4.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Anotações pessoais · compartilhadas no Link e no Exportar'])); c4.appendChild(ta);
     colR.appendChild(c4);
+    t.appendChild(journeyCard()); // gráfico da jornada no fim da página
     t.appendChild(h('div', { class: 'tip', style: 'text-align:center' }, ['O guia padrão é editorial, com base na wiki do YggIdle. Monstros, quantidades e EXP vêm da wiki do YggIdle.']));
   }
   function tabStatus(t) {
