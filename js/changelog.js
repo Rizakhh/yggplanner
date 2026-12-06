@@ -4,6 +4,25 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.4', d: '2026-12-05', t: 'Busca de mapa por monstro, autoconjurações na simulação e habilidades das 3ª classes',
+    g: [
+      ['Guia', [
+        'A busca de mapas agora acha o mapa pelo nome do monstro: digite “Poring” e aparecem os mapas onde ele nasce, com o nível e a quantidade de cada monstro encontrado. O nome exato vem primeiro, e acentos não importam.'
+      ]],
+      ['Simulação', [
+        'Autoconjurações de equipamentos e cartas (“5% de chance de autoconjurar [X] nv. 3” ao realizar ataques físicos, mágicos, à distância ou corpo a corpo, ou ao usar uma habilidade) agora entram no dano esperado e na simulação.',
+        'Todas as autoconjurações de dano da Ascensão entram na conta, e não só as do ataque básico: ao usar magia (Vituperatum do Sumo Sacerdote), a cada golpe de uma habilidade (Investida de Worg pelo Ataque Aéreo), ao causar dano com uma habilidade e em qualquer ataque ou habilidade (Garra Sombria do Algoz).',
+        'Na tabela de dano esperado, cada autoconjuração mostra o gatilho (“por magia usada”, “por uso de X”…) e o DPS quando o ciclo do gatilho é conhecido.'
+      ]],
+      ['Habilidades', [
+        '423 habilidades das 3ª classes e classes expandidas (Cavaleiro Rúnico, Guardião Real, Arcano, Feiticeiro, Sentinela, Trovador, Musa, Arcebispo, Shura, Mecânico, Bioquímico, Sicário, Renegado, Super Aprendiz Expandido, Imperador Estelar, Ceifador de Almas, Insurgente, Kagerou, Oboro e Invocador) entraram no catálogo do planner, com nome, ícone, descrição do cliente do jogo e tabela por nível.'
+      ]],
+      ['Fórmulas', [
+        'O card de fórmulas das habilidades ganhou as 3ª classes: filtre por classe ou por “Todas as 3ª classes”. As de dano mostram a fórmula tirada da tabela do cliente (ex.: Onda de Choque = 1.050% + 150% × Nv do ATQ).'
+      ]]
+    ]
+  },
+  {
     v: '0.3.3', d: '2026-12-05', t: 'Bênçãos de Freya numa página só e textos da Ascensão corrigidos',
     g: [
       ['Árvores', [

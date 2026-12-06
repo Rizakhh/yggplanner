@@ -908,20 +908,31 @@
     return tb;
   }
   function pickMap(onPick, band, pl) {
-    var q = h('input', { placeholder: 'Buscar mapa por nome ou código…', style: 'width:100%' }), box = h('div', { class: 'list maplist' });
+    var q = h('input', { placeholder: 'Buscar mapa por nome, código ou monstro (ex.: Poring)…', style: 'width:100%' }), box = h('div', { class: 'list maplist' });
     var ids = Object.keys(Y.maps);
+    // monstros que aparecem em cada mapa, para buscar o mapa pelo nome do monstro
+    function nrm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+    function mobsOf(id) { return ((Y.mapInfo[id] || {}).mob || []).map(function (r) { var m = Y.monById[r[0]]; return m ? { n: m.n, k: nrm(m.n), q: r[1] || 0, lv: m.lv } : null; }).filter(Boolean); }
     function fill() {
-      box.innerHTML = ''; var s = q.value.trim().toLowerCase(), n = 0, shown = 0, lastSec = null;
-      ids.forEach(function (id) {
-        var mp = Y.maps[id];
-        if (s && (mp[0] + ' ' + id).toLowerCase().indexOf(s) < 0) return; n++;
+      box.innerHTML = ''; var s = nrm(q.value.trim()), n = 0, shown = 0, lastSec = null;
+      var hit = {};
+      if (s) ids.forEach(function (id) { var mm = mobsOf(id).filter(function (m) { return m.k.indexOf(s) >= 0; }); if (mm.length) hit[id] = mm; });
+      var order = s && Object.keys(hit).length ? ids.slice().sort(function (a, c) {
+        function qq(id) { return (hit[id] || []).reduce(function (t, m) { return t + m.q * (m.k === s ? 1e4 : 1); }, 0); }
+        var na = nrm(Y.maps[a][0] + ' ' + a).indexOf(s) >= 0, nc = nrm(Y.maps[c][0] + ' ' + c).indexOf(s) >= 0;
+        return (nc - na) || (qq(c) - qq(a));
+      }) : ids;
+      order.forEach(function (id) {
+        var mp = Y.maps[id], byName = !s || nrm(mp[0] + ' ' + id).indexOf(s) >= 0;
+        if (!byName && !hit[id]) return; n++;
         var lk = mapLocked(id), sug = band && isSug(id), sec = band ? (sug ? 'sug' : 'out') : 'all';
         if (!s && !sug && shown >= 80) return;
         if (band && sec !== lastSec) { lastSec = sec; box.appendChild(h('div', { class: 'msec' }, [sug ? 'Sugeridos para Nv ' + band[0] + '–' + band[1] : 'Outros mapas (pode adicionar qualquer um)'])); }
         shown++;
         var un = TIERLV[mp[1]], req = band && un > 1 && band[0] < un, low = isLow(id), xp = low ? lowPct(id) : null;
         box.appendChild(h('div', { class: 'it' + (lk ? ' lock' : '') + (sug ? ' near' : '') + (low && !lk ? ' low' : ''), title: lk ? 'Mapas T5 ainda não estão liberados no YggIdle' : low ? 'Os monstros deste mapa estão 9 ou mais níveis abaixo do Nv ' + pl + ' do guia: rende ' + xp + '% da EXP. Ainda pode ser adicionado.' : '', on: { click: function () { if (lk) { toast('Mapa T5 bloqueado: ainda não existe no YggIdle'); return; } onPick(id); closeModal(); } } },
-          [h('span', { class: 'mapit' }, [mapImg(id, 'mthumb'), h('span', null, [h('b', null, [mp[0]]), h('small', null, [id + ' · monstros Nv ' + mp[2] + (un > 1 ? ' · libera na missão do Nv ' + un : '')])])]),
+          [h('span', { class: 'mapit' }, [mapImg(id, 'mthumb'), h('span', null, [h('b', null, [mp[0]]), h('small', null, [id + ' · monstros Nv ' + mp[2] + (un > 1 ? ' · libera na missão do Nv ' + un : '')]),
+            hit[id] ? h('small', { class: 'mobhit' }, ['🐾 ' + hit[id].slice(0, 4).map(function (m) { return m.n + ' Nv ' + m.lv + ' ×' + m.q; }).join(' · ')]) : null])]),
             h('span', { class: 'mapr' }, [low && !lk ? h('span', { class: 'lowt' }, ['Não recomendado · EXP ' + xp + '%']) : null, lk ? h('span', { class: 'lockt' }, ['Bloqueado']) : costTag(id), req && !lk ? h('span', { class: 'reqt' }, ['Missão Nv ' + un]) : null, h('span', { class: 'tier t' + mp[1] }, ['T' + mp[1]])])]));
       });
       if (!n) box.appendChild(h('div', { class: 'it mut' }, ['Nenhum mapa']));
@@ -2238,15 +2249,22 @@
           h('td', null, [h('b', null, [fmt(x.perCast)])]), h('td', null, [fmt(cyc, 2) + ' s']), h('td', null, [fmt(x.perCast / cyc)]), h('td', null, [x.perCast > 0 ? fmt(Math.ceil(mon.hp / x.perCast)) : '∞'])]));
       });
       AC.forEach(function (x) {
-        var st = x.st, pc = st.perCast * x.ch;
-        var nm = h('span', { class: 'mcell' }, [SKA[x.s.id] ? skillIcon(SKA[x.s.id]) : null, x.s.n + ' (automático, ' + fmt(x.ch * 100) + '% por ataque básico)']); if (SKA[x.s.id]) skTip(nm, SKA[x.s.id], x.lv, x.s.max);
-        tb.appendChild(h('tr', { title: x.src }, [h('td', null, [nm]), h('td', null, [String(x.lv)]), h('td', null, [fmt(st.min) + '–' + fmt(st.max)]), h('td', null, [st.critCh ? fmt(st.critAvg) + ' (' + fmt(st.critCh * 100) + '%)' : '—']),
-          h('td', null, [h('b', null, [fmt(pc)]), h('small', { class: 'mut' }, [' por ataque básico'])]), h('td', null, [fmt(bcyc, 2) + ' s']), h('td', null, [fmt(pc / bcyc)]), h('td', null, ['—'])]));
+        var st = x.st, pc = st.perCast * x.ch, trg = D.acTrigTxt(x), cyc = null;
+        // ciclo do gatilho: ataque básico, ou a habilidade de origem quando é uma só
+        if (x.on === 'basic') cyc = bcyc;
+        else if (x.on === 'skill' && x.org.length === 1 && Y.skills[x.org[0]]) {
+          var os = Y.skills[x.org[0]], olv = b.skills[os.id] != null ? b.skills[os.id] : os.max, otm = D.timing(R, os, olv);
+          cyc = Math.max(0.2, otm.cycle + (otm.cd || 0));
+          if (x.perHit) pc = st.perCast * (1 - Math.pow(1 - x.ch, D.skillDamage(R, b, os, olv, mon, S).hits || 1));
+        }
+        var nm = h('span', { class: 'mcell' }, [SKA[x.s.id] ? skillIcon(SKA[x.s.id]) : null, x.s.n + ' (automático, ' + fmt(x.ch * 100, 1) + '% ' + trg + ')']); if (SKA[x.s.id]) skTip(nm, SKA[x.s.id], x.lv, x.s.max);
+        tb.appendChild(h('tr', { title: 'Autoconjuração: ' + x.src }, [h('td', null, [nm]), h('td', null, [String(x.lv)]), h('td', null, [fmt(st.min) + '–' + fmt(st.max)]), h('td', null, [st.critCh ? fmt(st.critAvg) + ' (' + fmt(st.critCh * 100) + '%)' : '—']),
+          h('td', null, [h('b', null, [fmt(pc)]), h('small', { class: 'mut' }, [' ' + trg])]), h('td', null, [cyc ? fmt(cyc, 2) + ' s' : '—']), h('td', null, [cyc ? fmt(pc / cyc) : '—']), h('td', null, ['—'])]));
       });
       dm.appendChild(tb);
       dm.appendChild(h('div', { class: 'tip' }, ['Já considera acerto, crítico, elemento, tamanho, DEF/DEFM, aura do local (' + z.n + ') e Penetração de Redução. DPS de um alvo, sem SP nem recargas compartilhadas: a simulação abaixo cuida disso.' +
         (BS.a > 1 ? ' O ataque básico acerta cada monstro da área com o dano da tabela' + (BS.chain ? ' e tem ' + fmt(BS.chain) + '% de chance por inimigo atingido de espalhar o golpe (reação em cadeia)' : '') + '; com vários monstros, use a simulação.' : '') +
-        (AC.length ? ' As habilidades automáticas somam ao DPS do ataque básico.' : '')]));
+        (AC.length ? ' As habilidades automáticas (autoconjuração de Ascensão, equipamentos e cartas) somam ao DPS do ataque ou da habilidade que as dispara; na simulação elas entram a cada disparo.' : '')]));
     } else dm.appendChild(h('div', { class: 'mut' }, ['Escolha um monstro para ver o dano.']));
     t.appendChild(h('div', { class: 'simgrid' }, [win, dm]));
   }
@@ -2397,6 +2415,17 @@
   ['ver', 'fver'].forEach(function (id) { var el = document.getElementById(id); if (el) { el.textContent = 'v' + VERSION; el.title = 'Ver changelog'; el.style.cursor = 'pointer'; el.onclick = openChangelog; } });
   var chl = document.getElementById('chlogLink'); if (chl) chl.onclick = function (e) { e.preventDefault(); openChangelog(); };
   function nrm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  // habilidades das 3ª classes e classes expandidas (data/skills3.js): nome, ícone, descrição do cliente e tabela por nível
+  (function () {
+    var S3 = Y.sk3; if (!S3) return;
+    Y.skd = Y.skd || {}; Y.gsk = Y.gsk || {}; Y.sk2 = Y.sk2 || {};
+    Object.keys(S3.d).forEach(function (a) {
+      var x = S3.d[a];
+      if (!Y.sk2[a]) Y.sk2[a] = { i: x.i, n: x.n, en: x.en, t: '', sp: (x.sp || []).map(String), nt: [] };
+      if (!Y.gsk[a] && x.g) Y.gsk[a] = { d: x.g };
+      if (!Y.skd[a]) Y.skd[a] = { n: x.n, i: x.i, t: x.t, d: x.d, c: x.c, l: x.l, yo: 1 };
+    });
+  })();
   var SKD = Y.skd || {}, SKN = {}, SKI = {};
   // habilidades que só existem na descrição (4ª classe, Ascensão): entram no catálogo com nome e ícone
   Y.sk2 = Y.sk2 || {};
@@ -2675,14 +2704,64 @@
     ROSSI: function (bb, B, add) { add(B, 'atkPct', 7); }
   };
   function ascMec(bb, B, add, m, slot) {
-    if (m.mecanica === 21) { // AUTOCAST_NO_ATAQUE_BASICO: chance de lançar uma habilidade a cada ataque básico
-      var sid = AKS[SKI[m.skill]], ss = sid && Y.skills[sid];
-      if (ss && ss.k !== 'b') (B._acBasic = B._acBasic || []).push({ s: ss, lv: Math.min(m.nivel || ss.max, ss.max), ch: (m.porMil || 0) / 1000, melee: m.arma === 'corpoACorpo', src: 'Ascensão ' + ROMAN[slot] });
+    var AC_MEC = { 9: 1, 12: 1, 17: 1, 21: 1, 54: 1 };
+    if (AC_MEC[m.mecanica]) { // autoconjurações da Ascensão: entram no dano esperado e na simulação
+      var src = 'Ascensão ' + ROMAN[slot], ch = (m.porMil || 0) / 1000, o = { src: src, melee: m.arma === 'corpoACorpo', ranged: m.arma === 'distancia' || m.arma === 'arco', self: m.alvo === 'si' };
+      if (m.mecanica === 21) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'basic' }));
+      else if (m.mecanica === 54) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'any' }));
+      else if (m.mecanica === 9 || m.mecanica === 12) { var og = acSid(m.origem); if (og) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'skill', org: [og], perHit: m.mecanica === 9 })); }
+      else if (m.mecanica === 17) {
+        var orgs = (m.origens || []).map(acSid).filter(Boolean), op = m.opcoes || [];
+        op.forEach(function (x) { acPush(bb, B, x.skill, x.nivel, ch / op.length, Object.assign({}, o, m.tipo ? { on: m.tipo === 'magia' ? 'magic' : 'any' } : { on: 'skill', org: orgs })); });
+      }
     } else if (m.mecanica === 16) { // ITEM_ALTERADO: só vale com o item equipado
       var IA = CA.ia && CA.ia[m.chave];
       if (IA && IA_FX[m.chave] && Object.keys(bb.eq || {}).some(function (sl) { return bb.eq[sl] && IA.i.indexOf(bb.eq[sl].id) >= 0; })) IA_FX[m.chave](bb, B, add);
     }
   }
+  // ----- autoconjurações (Ascensão, equipamentos e cartas): habilidade de dano lançada sozinha com uma chance -----
+  // on: 'basic' (ataque básico), 'magic' (habilidade mágica), 'any' (ataque básico ou qualquer habilidade), 'skill' (só as de org)
+  var ACSN = null; // nome em português do simulador -> id (o texto do item cita o nome que o jogador vê)
+  function acSimByName(n) {
+    if (!ACSN) { ACSN = {}; Object.keys(Y.skills).forEach(function (id) { var s = Y.skills[id]; if (s.k !== 'b') ACSN[nrm(s.n.replace(/\s*\(.*\)\s*$/, ''))] = id; }); }
+    return ACSN[nrm(n)] || null;
+  }
+  function acSid(x) { if (x && Y.skills[x]) return Y.skills[x].k !== 'b' ? x : null; var a = typeof x === 'number' || /^\d+$/.test(x) ? (SKI[x] || (Y.skid || {})[x]) : x, id = a && AKS[a]; return id && Y.skills[id] && Y.skills[id].k !== 'b' ? id : null; }
+  function acPush(bb, B, skill, lv, ch, o) {
+    var id = acSid(skill), ss = id && Y.skills[id]; if (!ss || !(ch > 0) || o.self) return;
+    var learned = (bb.skills || {})[id] || 0;
+    lv = !lv || o.learned ? Math.max(lv || 0, learned || (lv ? 0 : ss.max)) : lv;
+    (B._acBasic = B._acBasic || []).push(Object.assign({ s: ss, lv: Math.max(1, Math.min(lv, ss.max)), ch: ch }, o));
+  }
+  // "12,5% de chance de autoconjurar [Onda de Choque] nv. 3", "5% de chance de conjurar Bolas de Fogo nível 5 ou no maior nível aprendido"
+  var ACRX = /(\d+(?:[.,]\d+)?)\s*%\s*de\s+chance\s+de\s+(?:autoconjurar|conjurar|lan[çc]ar(?:\s+automaticamente)?)\s+(?:a\s+habilidade\s+)?\[?([^\[\]\n.;,]+?)\]?\s*(?:(?:em\s+)?(?:nv\.?|n[íi]vel)\s*(\d+)|(?:no|em)\s+(?:maior\s+)?n[íi]vel\s+aprendido)/i;
+  function acTrigger(proc) {
+    var p = String(proc || '');
+    if (!p) return { on: 'basic' };
+    var u = p.match(/^Ao usar \[([^\]]+)\]$/i); if (u) { var og = acSid(skFind(u[1])); return og ? { on: 'skill', org: [og] } : null; }
+    if (/receb|sofr|equip|derrot|aprender|ativ[oa]/i.test(p) || !/^Ao realizar ataques/i.test(p)) return null;
+    var mag = /m[áa]gic/i.test(p), fis = /f[íi]sic|b[áa]sic/i.test(p);
+    return { on: mag && fis ? 'any' : mag ? 'magic' : 'basic', melee: /corpo a corpo/i.test(p), ranged: /dist[âa]ncia/i.test(p) };
+  }
+  E.hooks.push(function (bb, B) {
+    var names = {}, refs = {}, list = [];
+    E.SLOTS.forEach(function (sl) {
+      var e = bb.eq[sl], it = e && Y.itemById[e.id]; if (!it || (E.itemFits && !E.itemFits(sl, it))) return;
+      var k = E.norm(it.n); names[k] = 1; refs[k] = Math.max(refs[k] || 0, e.ref || 0);
+      list.push({ e: e, x: it, it: it });
+      (e.cards || []).forEach(function (c) { var x = c && Y.itemById[c]; if (x) { names[E.norm(x.n)] = 1; list.push({ e: e, x: x, it: it }); } });
+      (e.gem || []).forEach(function (c) { var x = c && Y.itemById[c]; if (x) list.push({ e: e, x: x, it: it, g: 1 }); });
+    });
+    list.forEach(function (o) {
+      (o.g ? E.gemFx(o.x) : o.x.fx || []).forEach(function (f) {
+        var m = f.t && f.t.match(ACRX); if (!m || /em voc[êe]|no usu[áa]rio|em si mesmo/i.test(f.t)) return;
+        var tr = acTrigger((f.c && f.c.proc) || (f.t.match(/^(Ao [^,]+),/) || [])[1]); if (!tr) return;
+        var c = f.c ? Object.assign({}, f.c) : null; if (c) delete c.proc;
+        if (c && Object.keys(c).length && !E.condMult(c, { b: bb, ref: o.e.ref || 0, names: names, refs: refs, grade: o.e.grade || 0, self: E.norm(o.it.n) })) return;
+        acPush(bb, B, acSimByName(m[2]) || skFind(m[2]), m[3] ? +m[3] : 0, parseFloat(m[1].replace(',', '.')) / 100, Object.assign(tr, { src: o.x.n, learned: /aprendido/i.test(f.t) }));
+      });
+    });
+  });
   function cApply(list, asc, z, B, add) {
     (list || []).forEach(function (ev) {
       var id = ev[0], v = ev[1], m = CMAP[id];
@@ -3069,6 +3148,26 @@
     if (ex.length) lines.push(ex.join(' · '));
     return lines;
   }
+  var S3N = {}; ((Y.sk3 || {}).cls || []).forEach(function (c) { S3N['3:' + c.k] = c.n; });
+  function clsName3(c) { return S3N[c] || (Y.classById[c] || {}).n || c; }
+  // fórmula das habilidades das 3ª classes pela tabela do cliente: "1.050% + 150% × Nv" quando cresce em passo fixo
+  function sk3Formula(x) {
+    var ci = -1, col = '';
+    (x.c || []).forEach(function (c, i) { if (ci < 0 && /^(ATQM?|Dano)\b/i.test(c)) { ci = i; col = c; } });
+    var out = [], tp = x.f === 'm' ? 'mágico' : 'físico', base = x.f === 'm' ? 'ATQM' : 'ATQ';
+    if (ci >= 0) {
+      var v = x.l.map(function (r) { var m = String(r[ci] || '').match(/^([\d.]+(?:,\d+)?)\s*%$/); return m ? +m[1].replace(/\./g, '').replace(',', '.') : null; });
+      if (v.every(function (n) { return n != null; }) && v.length) {
+        var st = v.length > 1 ? v[1] - v[0] : 0, lin = v.every(function (n, i) { return Math.abs(n - (v[0] + st * i)) < 1e-6; });
+        if (lin && st) { var a0 = v[0] - st; out.push('Dano ' + tp + ': ' + (a0 ? fmt(a0) + '% + ' : '') + fmt(st) + '% × Nv do ' + base + (v.length > 1 ? ' (' + fmt(v[0]) + '% no Nv 1, ' + fmt(v[v.length - 1]) + '% no Nv ' + v.length + ')' : '')); }
+        else out.push('Dano ' + tp + ' por nível: ' + v.map(function (n, i) { return 'Nv ' + (i + 1) + ' ' + fmt(n) + '%'; }).join(' · ') + ' do ' + base);
+      } else out.push('Dano ' + tp + ' por nível (' + col + '): ' + x.l.map(function (r, i) { return 'Nv ' + (i + 1) + ' ' + r[ci]; }).join(' · '));
+    } else out.push('Dano ' + tp + ': o cliente não traz a % por nível; veja a descrição.');
+    if (/n[íi]vel de base/i.test(x.d || '')) out.push('O dano é afetado pelo nível de base.');
+    if (x.c && x.c.length > (ci >= 0 ? 1 : 0)) out.push('Outras colunas da tabela: ' + x.c.filter(function (c, i) { return i !== ci; }).join(', ') + ' (abra para ver por nível).');
+    out.push('Tabela do cliente do YggIdle. Esta classe ainda não é jogável no planner, então não há valor com a sua build.');
+    return out;
+  }
   function skfBuild() {
     if (skfIdx) return skfIdx;
     var map = {}, list = [];
@@ -3081,10 +3180,19 @@
         });
       });
     });
+    // 3ª classes e classes expandidas (data/skills3.js): ainda não jogáveis no planner, entram pela tabela do cliente
+    ((Y.sk3 || {}).cls || []).forEach(function (c) {
+      c.sk.forEach(function (a) {
+        var x = Y.sk3.d[a] || {}, o = map[a];
+        if (!o) { o = map[a] = { ae: a, max: x.max || 1, cls: [], n: skLabel(a) }; list.push(o); }
+        if (o.cls.indexOf('3:' + c.k) < 0) o.cls.push('3:' + c.k);
+        if (!o.s3) o.s3 = x;
+      });
+    });
     list.forEach(function (o) {
       var d = (Y.sk2 && Y.sk2[o.ae]) || {}, sid = AKS[o.ae], ss = sid && Y.skills[sid];
       o.ss = ss && ss.k !== 'b' ? ss : null;
-      o.kind = o.ss ? (o.ss.k === 'm' ? 'm' : 'f') : 'o';
+      o.kind = o.ss ? (o.ss.k === 'm' ? 'm' : 'f') : o.s3 && o.s3.f !== 'o' ? o.s3.f : 'o';
       o.key = [o.n, d.en || '', o.ae].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     });
     list.sort(function (a, c) { return a.n.localeCompare(c.n, 'pt-BR'); });
@@ -3095,7 +3203,8 @@
     var box = h('div', { class: 'skfl' }), cnt = h('small', { class: 'skfc' });
     var q = h('input', { type: 'search', class: 'skfq', placeholder: 'Buscar habilidade (português, inglês ou código)…', value: skfF.q, on: { input: function () { skfF.q = q.value; draw(); } } });
     var sc = h('select', { on: { change: function () { skfF.cls = sc.value; draw(); } } }, [h('option', { value: '' }, ['Todas as classes']), h('option', { value: 'cur' }, ['Minha classe (' + ((Y.classById[b.cls] || {}).n || b.cls) + ')'])]
-      .concat((Y.classes || []).filter(function (c) { return (Y.trees[c.id] || []).length; }).map(function (c) { return h('option', { value: c.id }, [c.n]); })));
+      .concat([h('optgroup', { label: 'Classes do planner' }, (Y.classes || []).filter(function (c) { return (Y.trees[c.id] || []).length; }).map(function (c) { return h('option', { value: c.id }, [c.n]); }))])
+      .concat((Y.sk3 || {}).cls ? [h('optgroup', { label: '3ª classes e expandidas' }, [h('option', { value: '3:*' }, ['Todas as 3ª classes'])].concat(Y.sk3.cls.map(function (c) { return h('option', { value: '3:' + c.k }, [c.n]); })))] : []));
     sc.value = skfF.cls;
     var sk = h('select', { on: { change: function () { skfF.k = sk.value; draw(); } } }, [h('option', { value: '' }, ['Todos os tipos']), h('option', { value: 'd' }, ['Só de dano']),
       h('option', { value: 'f' }, ['Dano físico']), h('option', { value: 'm' }, ['Dano mágico']), h('option', { value: 'o' }, ['Suporte e outras'])]);
@@ -3103,14 +3212,14 @@
     function draw() {
       var qq = skfF.q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(), ci = skfF.cls === 'cur' ? b.cls : skfF.cls;
       var res = list.filter(function (o) {
-        if (ci && o.cls.indexOf(ci) < 0) return false;
+        if (ci === '3:*' ? !o.cls.some(function (c) { return c.indexOf('3:') === 0; }) : ci && o.cls.indexOf(ci) < 0) return false;
         if (skfF.k === 'd' ? o.kind === 'o' : skfF.k && o.kind !== skfF.k) return false;
         return !qq || qq.split(/\s+/).every(function (w) { return o.key.indexOf(w) >= 0; });
       });
       var LIM = 60; box.innerHTML = '';
       cnt.textContent = res.length + ' habilidade' + (res.length === 1 ? '' : 's') + (res.length > LIM ? ' · mostrando ' + LIM + ', refine a busca' : '');
       res.slice(0, LIM).forEach(function (o) {
-        var cl = o.cls.map(function (c) { return (Y.classById[c] || {}).n || c; });
+        var cl = o.cls.map(clsName3);
         var sum = h('summary', null, [skillIcon(o.ae), h('span', { class: 'skfn' }, [h('b', null, [o.n]), h('small', null, [cl.slice(0, 3).join(', ') + (cl.length > 3 ? ' +' + (cl.length - 3) : '')])]),
           h('span', { class: 'skfk k' + o.kind }, [o.kind === 'm' ? 'Mágico' : o.kind === 'f' ? 'Físico' : 'Outra'])]);
         var body = h('div', { class: 'skfb' });
@@ -3119,7 +3228,7 @@
           var L = o.ss.max, val = R ? fmt(D.ratioFull(R, o.ss, L)) + '% × ' + D.hitsOf(o.ss, L, R) + ' golpe(s) no Nv ' + L + ' com a sua build' : null;
           body.appendChild(h('ul', { class: 'bul' }, skFormula(o.ss).map(function (x) { return h('li', null, [x]); })));
           if (val) body.appendChild(h('div', { class: 'fval' }, [val]));
-        }
+        } else if (o.s3 && o.s3.f !== 'o') body.appendChild(h('ul', { class: 'bul' }, sk3Formula(o.s3).map(function (x) { return h('li', null, [x]); })));
         det.addEventListener('toggle', function () {
           if (!det.open || det._f) return; det._f = 1;
           body.appendChild(skTipFull(o.ae, o.max, o.max));
@@ -3130,7 +3239,7 @@
     }
     draw();
     return h('div', { class: 'card skfcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Fórmulas das habilidades'])]),
-      h('div', { class: 'tip' }, ['Todas as habilidades das árvores do jogo. As de dano mostram a fórmula usada pelo planner e o valor com a sua build; abra uma habilidade para ver a descrição do YggIdle e a tabela por nível.']),
+      h('div', { class: 'tip' }, ['Todas as habilidades das árvores do jogo, incluindo as das 3ª classes e classes expandidas. As de dano mostram a fórmula usada pelo planner e o valor com a sua build (nas 3ª classes, a fórmula vem da tabela do cliente do jogo); abra uma habilidade para ver a descrição do YggIdle e a tabela por nível.']),
       h('div', { class: 'skfbar' }, [q, sc, sk]), cnt, box]);
   }
 

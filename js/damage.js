@@ -243,11 +243,25 @@
     var a = (R && R.B && R.B.basicArea) || 0; if (!a) return D.BASIC;
     return Object.assign({}, D.BASIC, { a: Math.max(1, a), chain: R.B.basicChain || 0 });
   };
-  // habilidades lançadas sozinhas a cada ataque básico (ex.: Ascensão Ying do Sumo Sacerdote: 10% de Golpe Fulminante nv 10)
+  // habilidades lançadas sozinhas (autoconjuração) pela Ascensão, equipamentos e cartas: ao atacar (on 'basic'), ao usar magia
+  // ('magic'), em qualquer ataque ou habilidade ('any') ou ao usar habilidades específicas ('skill', org = ids do simulador)
   D.autoBasic = function (R, b, mon, o) {
-    return ((R && R.B && R.B._acBasic) || []).filter(function (x) { return x.s && !(x.melee && R.ranged); }).map(function (x) {
-      return { s: x.s, lv: x.lv, ch: x.ch, src: x.src, st: mon ? D.skillDamage(R, b, x.s, x.lv, mon, o) : null };
-    });
+    return ((R && R.B && R.B._acBasic) || []).filter(function (x) { return x.s && !(x.melee && R.ranged) && !(x.ranged && !R.ranged); }).map(function (x) {
+      return Object.assign({}, x, { on: x.on || 'basic', st: mon ? D.skillDamage(R, b, x.s, x.lv, mon, o) : null });
+    }).filter(function (x) { return !x.st || x.st.perCast > 0; });
+  };
+  // a autoconjuração x dispara com a ação s (ataque básico ou habilidade)? st = dano da ação (para saber se é mágica)
+  D.acFires = function (x, s, st) {
+    if (s.id === 'basic') return x.on === 'basic' || x.on === 'any';
+    if (x.on === 'any') return true;
+    if (x.on === 'magic') return !!(st && st.isMagic);
+    return x.on === 'skill' && (x.org || []).indexOf(s.id) >= 0;
+  };
+  D.acTrigTxt = function (x) {
+    if (x.on === 'basic') return 'por ataque básico';
+    if (x.on === 'magic') return 'por magia usada';
+    if (x.on === 'any') return 'por ataque ou habilidade';
+    return (x.perHit ? 'por golpe de ' : 'por uso de ') + (x.org || []).map(function (id) { return (Y.skills[id] || {}).n || id; }).join(' ou ');
   };
 
   // dano recebido de um monstro (por golpe) e chance de acerto
@@ -359,9 +373,12 @@
         m.hp -= d; tdt += d; dmgDealt += d;
         if (m.hp <= 0 && m.alive) { m.alive = false; kills++; }
       });
-      // habilidades automáticas do ataque básico, no alvo principal
-      if (act.s.id === 'basic') ac.forEach(function (x) {
-        if (rnd() >= x.ch) return;
+      // autoconjurações disparadas por esta ação (ataque básico ou habilidade), no alvo principal
+      ac.forEach(function (x) {
+        if (!D.acFires(x, act.s, act.st)) return;
+        var tries = x.perHit ? (act.st.hits || 1) : 1, fired = false;
+        for (var k = 0; k < tries && !fired; k++) fired = rnd() < x.ch;
+        if (!fired) return;
         var tg = targets[0].alive ? targets[0] : alive()[0]; if (!tg) return;
         var d2 = doHit(x.st, x.s, x.lv, tg); tg.hp -= d2; dmgDealt += d2;
         if (tg.hp <= 0 && tg.alive) { tg.alive = false; kills++; }

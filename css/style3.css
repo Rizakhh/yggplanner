@@ -227,6 +227,7 @@ button.rem:hover{background:#c8503f;border-color:#e0705f;color:#fff}
 .gnota{width:100%;min-height:54px;resize:vertical}
 .elist{display:flex;flex-direction:column;gap:5px}.erow{display:flex;gap:5px}.erow input{flex:1}
 .maplist .it{padding:5px 10px}.mapit{display:flex;align-items:center;gap:10px}.mapit b{display:block}.mapit small{color:var(--faint);font-size:11px}
+.mapit small.mobhit{display:block;color:var(--accent,#7fb2ff)}
 img.mthumb{width:40px;height:40px;border-radius:6px;object-fit:cover;border:1px solid var(--line2)}
 .mbwrap{display:grid;grid-template-columns:minmax(0,512px) minmax(0,1fr);gap:16px;align-items:start}
 img.mmapbig{width:100%;border-radius:10px;border:1px solid var(--line)}
