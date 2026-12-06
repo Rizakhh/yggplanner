@@ -4,6 +4,29 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.2', d: '2026-12-06', t: 'Tempo por step, celular, tour de primeiro uso e base do projeto reorganizada',
+    g: [
+      ['Tempo estimado', [
+        'Cada step com mapa mostra o tempo estimado para ir do nível inicial ao final, pela simulação contra os monstros do mapa (com a build do step) e pela EXP de cada nível. A lista de steps mostra também o tempo da jornada inteira.',
+        'A tabela de EXP do YggIdle não é pública: o planner usa a do rAthena Renewal. O campo “EXP ×” (lista de steps) ajusta para as taxas do servidor, eventos e VIP.',
+        'A avaliação do mapa na janela do step mostra a EXP por hora e o tempo do step.'
+      ]],
+      ['Celular', [
+        'Layout ajustado para telas pequenas: janelas em tela cheia, tabelas com rolagem lateral, barras que quebram linha e árvore compacta em 4 colunas.',
+        'Arrastar o dedo na régua de nível mostra as diferenças do nível (no celular não há “passar o mouse”).',
+        'A árvore da janela do step ganhou o modo “− tirar pontos”, para descer níveis sem botão direito.'
+      ]],
+      ['Primeiro uso', [
+        'Tour curto na primeira visita: classe, guia nível a nível, steps, gráfico da jornada, abas do step ativo e desfazer. “Como usar” no rodapé abre de novo.'
+      ]],
+      ['Bastidores', [
+        'O código da interface foi dividido em arquivos por assunto (src/app), juntados por tools/build_app.py. Nada muda para quem usa.',
+        'Testes do motor (tests/run.js): pontos de atributo conferidos com o servidor, custo de atributo, integridade dos dados e retratos de status e dano de builds de exemplo.',
+        'Um comando para regenerar todos os dados (tools/regen.py) e a data dos dados no rodapé.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.1', d: '2026-12-06', t: 'Nível de classe, árvore e avaliação do mapa no step, gráfico da jornada, comparar e desfazer',
     g: [
       ['Nível de classe', [

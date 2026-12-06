@@ -700,3 +700,33 @@ table.meval tr.hard td{color:#e9a0a0}
 .jchart .jhov{stroke:rgba(255,255,255,.35)}
 .jleg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px}
 .jleg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;border-radius:2px}
+/* ---------- celular ---------- */
+@media (max-width:640px){
+  .gcols>*,.simgrid>*,.layout>*{min-width:0}
+  table.tbl,table.mobt,table.loot{display:block;overflow-x:auto;max-width:100%}
+  .rotitle,.stgbar,.sth,.row,.ch,.mttabs{flex-wrap:wrap}
+  .stgbar small.mut{flex-basis:100%}
+  .modal{align-items:flex-start}
+  .modal .box,.modal.wide .box{width:100vw;max-width:100vw;max-height:100dvh;min-height:100dvh;border-radius:0;padding:12px 10px}
+  .stpts{flex-direction:column;align-items:flex-start;gap:4px}
+  .stattr.sted span{min-width:0}
+  .mtgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mtc{grid-column:auto!important;grid-row:auto!important}
+  .stnota{width:100%;min-height:70px;height:90px}
+  .meval-card{padding:8px}
+  .jchart .jt{font-size:13px}
+  .jleg{gap:6px}
+  .lvslide{height:28px}
+  .ftip{max-width:92vw}
+  button.sm{min-height:30px}
+  .stpseg button{padding:4px 8px}
+  .gmap>*,.gband>*{min-width:0;max-width:100%}
+  .gthumb{width:100%!important}
+}
+.mttabs button.down.on{background:#c96a5a;color:#fff}
+/* tour de primeiro uso */
+.tour{position:fixed;inset:0;z-index:60;pointer-events:none}
+.tourhole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(3,8,5,.66);border:2px solid var(--gold,#d9b45a);transition:all .2s}
+.tourbub{position:fixed;pointer-events:auto;background:var(--card,#132018);border:1px solid var(--gold2,#a8893e);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.tourbub h4{margin:4px 0 6px}
+.tourbub p{margin:0 0 10px;font-size:13px;line-height:1.45}

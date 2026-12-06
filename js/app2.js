@@ -1,3 +1,4 @@
+/* GERADO por tools/build_app.py a partir de src/app/*.js: edite os pedaços lá e rode o script. */
 /* Interface do YggIdle Build Planner */
 (function () {
   'use strict';
@@ -479,7 +480,7 @@
           h('b', null, [String(b.stats[k])]),
           h('button', { class: 'sm ghost', title: 'Pôr 1 em ' + STN3[k] + ' (o “Nv até” sobe se faltar ponto)', on: { click: function () { if (b.stats[k] < E.STAT_MAX) { b.stats[k]++; fitStatLv(k); refresh(false); draw(); } } } }, ['+'])]); })));
       box.appendChild(miniTree(function () { draw(); }));
-      if (map) { var me = mapEval(map, L); if (me) box.appendChild(me); }
+      if (map) { var me = mapEval(map, L, +iDe.value || 1); if (me) box.appendChild(me); }
       var wn = [], pr = stepProblems(L, b.stats, b.tree || {}, map, iNota.value, wn, job);
       msg.innerHTML = ''; pr.forEach(function (x) { msg.appendChild(h('div', { class: 'reqw' }, ['⚠ ' + x])); });
       wn.forEach(function (x) { msg.appendChild(h('div', { class: 'reqi' }, ['ℹ ' + x])); });
@@ -497,17 +498,18 @@
     openModal(body(), 'wide');
   }
   // árvore de habilidades compacta (janela do step): clique sobe (levando os pré-requisitos), botão direito desce, Shift = tudo
-  var mtTab = 0;
+  var mtTab = 0, mtDown = false;
   function miniTree(onCh) {
     var T = tabsOf(), w = h('div', { class: 'mtree' }); if (!T.length) return w;
     if (mtTab >= T.length) mtTab = 0;
-    w.appendChild(h('div', { class: 'mttabs' }, T.map(function (tb, i) { return h('button', { class: 'sm' + (i === mtTab ? ' on' : ''), on: { click: function () { mtTab = i; onCh(); } } }, [tb.n + ' ' + tabUsed(tb) + '/' + tb.pts]); }).concat([h('small', { class: 'mut' }, ['clique sobe · botão direito desce · Shift = máximo'])])));
+    w.appendChild(h('div', { class: 'mttabs' }, T.map(function (tb, i) { return h('button', { class: 'sm' + (i === mtTab ? ' on' : ''), on: { click: function () { mtTab = i; onCh(); } } }, [tb.n + ' ' + tabUsed(tb) + '/' + tb.pts]); }).concat([h('button', { class: 'sm down' + (mtDown ? ' on' : ''), title: 'Liga o modo de tirar pontos: cada clique desce um nível (útil no celular, sem botão direito)', on: { click: function () { mtDown = !mtDown; onCh(); } } }, [mtDown ? '− tirando pontos' : '− tirar pontos']),
+      h('small', { class: 'mut' }, [mtDown ? 'clique desce · Shift = zera' : 'clique sobe · botão direito desce · Shift = máximo'])])));
     var tb = T[mtTab], rows = 1; tb.sk.forEach(function (x) { rows = Math.max(rows, x[4] + 1); });
     var g = h('div', { class: 'mtgrid', style: 'grid-template-rows:repeat(' + rows + ',auto)' });
     tb.sk.forEach(function (x) {
       var lv = tLv(x[0]);
       var c = h('div', { class: 'mtc' + (lv ? ' got' : '') + (lv >= x[1] ? ' max' : '') + (x[5] ? ' free' : ''), style: 'grid-column:' + (x[3] + 1) + ';grid-row:' + (x[4] + 1),
-        on: { click: function (e) { skUp(x, mtTab, e.shiftKey ? 99 : 1, true); onCh(); }, contextmenu: function (e) { e.preventDefault(); if (tLv(x[0])) { skDown(x, e.shiftKey ? 99 : 1); onCh(); } } } },
+        on: { click: function (e) { if (mtDown) { if (tLv(x[0])) skDown(x, e.shiftKey ? 99 : 1); } else skUp(x, mtTab, e.shiftKey ? 99 : 1, true); onCh(); }, contextmenu: function (e) { e.preventDefault(); if (tLv(x[0])) { skDown(x, e.shiftKey ? 99 : 1); onCh(); } } } },
         [skillIcon(x[0]), h('b', null, [lv + '/' + x[1]])]);
       skTip(c, x[0], function () { return tLv(x[0]) || 1; }, x[1]);
       g.appendChild(c);
@@ -515,23 +517,49 @@
     w.appendChild(g); return w;
   }
   // avaliação do mapa com a build do step: cada monstro simulado (tempo para matar, dano recebido) e EXP por hora estimada
+  function withB(bb, fn) { var o = b; b = bb; try { return fn(); } finally { b = o; } }
   var meCache = {};
-  function mapEval(code, L) {
+  function evalMap(code, bb) {
+    bb = bb || b;
     var mob = ((Y.mapInfo[code] || {}).mob || []).slice().sort(function (a, c) { return (c[1] || 0) - (a[1] || 0); }).slice(0, 6);
     if (!mob.length) return null;
-    var S = b.sim, key = code + '|' + L + '|' + JSON.stringify([b.cls, b.stats, b.eq, b.tree, b.skills, b.buffs, S.rot, S.mobDelay, S.healPs]);
-    var ev = meCache[key];
-    if (!ev) {
-      var rot = rotAvail(), rows = [], xs = 0, ts = 0;
+    var S = b.sim, isCur = bb === b, key = code + '|' + JSON.stringify([bb.cls, bb.lv, bb.stats, bb.eq, bb.tree, bb.skills, bb.buffs, bb.pet, S.rot, S.mobDelay, S.healPs, S.spRegen, caosOn(bb)]);
+    if (meCache[key]) return meCache[key];
+    var rr = isCur ? R : E.compute(bb);
+    return meCache[key] = withB(bb, function () {
+      var rot = rotAvail(), rows = [];
       mob.forEach(function (r) {
         var m = Y.monById[r[0]]; if (!m) return;
         var cfg = { mon: m, n: 1, rot: rot, farm: false, maxT: 60, mobDelay: S.mobDelay, mobEle: 'auto', weaponEle: S.weaponEle || 'Neutro', healPs: S.healPs, spRegen: S.spRegen, seed: 777 };
-        var o = D.simulate(R, b, cfg, false), mh = D.mobHit(R, b, m, { mobEle: 'auto' }), pct = m.lv > 0 ? expPct(L, m.lv) : 100;
-        var tk = o.win ? o.t : null; rows.push({ r: r, m: m, o: o, mh: mh, pct: pct, tk: tk, fall: Math.ceil(R.hp / Math.max(1, mh.dmg)) });
-        if (tk) { var q = r[1] || 1; xs += q * (m.exp || r[2] || 0) * pct / 100; ts += q * (tk + (S.mobDelay || 1.5)); }
+        var o = D.simulate(rr, bb, cfg, false), mh = D.mobHit(rr, bb, m, { mobEle: 'auto' });
+        rows.push({ r: r, m: m, o: o, mh: mh, tk: o.win ? o.t : null, fall: Math.ceil(rr.hp / Math.max(1, mh.dmg)) });
       });
-      ev = meCache[key] = { rows: rows, xph: ts ? xs / ts * 3600 : 0 };
-    }
+      return { rows: rows };
+    });
+  }
+  // EXP base por hora no nível L (média ponderada pela quantidade de cada monstro que a build mata), já com o multiplicador de EXP
+  function expMult() { return Math.max(0.1, +(b.opt && b.opt.expMult) || 1); }
+  function evXph(ev, L) {
+    var xs = 0, ts = 0, S = b.sim;
+    ev.rows.forEach(function (x) { if (!x.tk || x.o.dead) return; var q = x.r[1] || 1; xs += q * (x.m.exp || x.r[2] || 0) * (x.m.lv > 0 ? expPct(L, x.m.lv) : 100) / 100; ts += q * (x.tk + (S.mobDelay || 1.5)); });
+    return ts ? xs / ts * 3600 * expMult() : 0;
+  }
+  // horas para ir do Nv de ao Nv ate no mapa (tabela de EXP do rAthena Renewal; null se a build não mata nada lá)
+  function evHours(ev, de, ate) {
+    var T = Y.expTable || [], h2 = 0;
+    for (var l = de; l < ate; l++) { var x = evXph(ev, l); if (!x) return null; h2 += (T[l - 1] || 0) / x; }
+    return h2;
+  }
+  function fmtHours(x) {
+    if (x == null) return '—'; if (x < 1 / 60) return '< 1 min';
+    if (x < 1) return Math.round(x * 60) + ' min'; if (x < 48) { var hh = Math.floor(x), mm = Math.round((x - hh) * 60); return hh + ' h' + (mm ? ' ' + mm + ' min' : ''); }
+    return fmt(x / 24, 1) + ' dias';
+  }
+  function stepHours(i) { var s = b.steps[i]; if (!s || !s.map || s.ate <= s.de) return s && s.map ? 0 : null; var ev = evalMap(s.map, stepBuild(i)); return ev ? evHours(ev, s.de, s.ate) : null; }
+  function mapEval(code, L, de) {
+    var ev = evalMap(code); if (!ev) return null;
+    ev.rows.forEach(function (x) { x.pct = x.m.lv > 0 ? expPct(L, x.m.lv) : 100; });
+    var xph = evXph(ev, L), hrs = de != null && de < L ? evHours(ev, de, L) : null;
     var bad = ev.rows.filter(function (x) { return !x.tk || x.o.dead; }).length, low = ev.rows.length && ev.rows.every(function (x) { return x.pct <= 60; });
     var verdict = bad >= Math.ceil(ev.rows.length / 2) ? ['bad', 'Forte demais para esta build: ' + bad + ' de ' + ev.rows.length + ' monstros não morrem em 60 s ou derrubam o personagem.']
       : low ? ['warn', 'Fraco demais para o Nv ' + L + ': os monstros rendem pouca EXP.'] : bad ? ['warn', 'Dá para upar, mas ' + bad + ' monstro(s) são difíceis para esta build.'] : ['ok', 'Bom para este step: a build mata todos os monstros principais.'];
@@ -545,7 +573,8 @@
         h('td', { class: 'n' }, [expBadge(x.pct)])]));
     });
     return h('div', { class: 'card meval-card' }, [h('div', { class: 'ch' }, [h('h4', null, ['Avaliação do mapa com a build do step']), h('span', { class: 'grow' }),
-      ev.xph ? h('span', { class: 'chip', title: 'Média ponderada pela quantidade de cada monstro: EXP base × % pelo nível ÷ (tempo para matar + busca). Sem viagem, cura ou morte.' }, ['≈ ' + fmt(Math.round(ev.xph)) + ' EXP base/h']) : null]),
+      xph ? h('span', { class: 'chip', title: 'Média ponderada pela quantidade de cada monstro: EXP base × % pelo nível ÷ (tempo para matar + busca), × multiplicador de EXP (' + expMult() + '). Sem viagem, cura ou morte.' }, ['≈ ' + fmt(Math.round(xph)) + ' EXP base/h']) : null,
+      de != null && de < L ? h('span', { class: 'chip ' + (hrs == null ? 'bad' : 'ok'), title: 'Soma, nível a nível, da EXP para subir (tabela do rAthena Renewal) ÷ EXP/h no nível' }, ['⏱ Nv ' + de + '→' + L + ': ' + (hrs == null ? 'não sobe aqui' : '≈ ' + fmtHours(hrs))]) : null]),
       h('div', { class: 'note ' + verdict[0] }, [h('i', null, [verdict[0] === 'ok' ? '✓' : '⚠']), verdict[1]]), tb,
       h('small', { class: 'mut' }, ['Simulação contra 1 monstro por vez com a rotação da aba Simulação (ou ataque básico), cura e regeneração de SP de lá.'])]);
   }
@@ -621,8 +650,11 @@
     var S = b.steps;
     var c = h('div', { class: 'card stcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Meus steps de evolução']), h('span', { class: 'grow' }),
       h('span', { class: 'tip' }, ['Monte a jornada em passos: faixa de nível, mapa, atributos e habilidades.']),
+      h('label', { class: 'inl', title: 'Multiplicador de EXP do servidor/eventos/VIP para o tempo estimado (1 = tabela pura)' }, ['EXP ×', h('input', { type: 'number', class: 'num', min: 0.1, step: 0.5, value: expMult(), style: 'width:56px', on: { change: function (e) { b.opt.expMult = Math.max(0.1, +e.target.value || 1); save(); drawTab(); } } })]),
       h('button', { class: 'sm', title: 'Compara dois steps (ou builds salvas) lado a lado: status, dano e EXP/h', on: { click: openCompare } }, ['⇄ Comparar']),
       h('button', { class: 'sm pri', on: { click: function () { stepNew(); } } }, ['＋ Adicionar step'])])]);
+    if (S.length) { var tot = 0, miss = 0; S.forEach(function (s2, i2) { var hr = stepHours(i2); if (hr == null) miss++; else tot += hr; });
+      c.appendChild(h('div', { class: 'note ' + (miss ? 'warn' : 'ok') }, [h('i', null, ['⏱']), 'Jornada estimada: ≈ ' + fmtHours(tot) + (miss ? ' (sem contar ' + miss + ' step(s) sem mapa ou em que a build não mata os monstros)' : '') + '. Estimativa: a tabela de EXP do YggIdle não é pública, então uso a do rAthena Renewal; ajuste o “EXP ×” para as taxas do servidor.'])); }
     if (!S.length) { c.appendChild(h('div', { class: 'gbempty' }, ['Nenhum step ainda. Distribua atributos (aba Status) e habilidades (aba Habilidades) para o nível desejado e clique em “＋ Adicionar step”: fica salvo como Step 1, Step 2…']));
       return c; }
     var ol = h('ol', { class: 'stlist' });
@@ -631,6 +663,7 @@
       var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv, null); return ch; }));
       ol.appendChild(h('li', { class: 'stit' }, [
         h('div', { class: 'sth' }, [h('b', { class: 'stn' }, ['Step ' + (i + 1)]), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]), h('span', { class: 'chip', title: 'Classe e nível de classe no fim do step (pontos de habilidade)' }, [jobName(jobOf(s))]),
+          (function () { var hr = stepHours(i); return s.map ? h('span', { class: 'chip ' + (hr == null ? 'bad' : ''), title: 'Tempo estimado para ir do Nv ' + s.de + ' ao ' + s.ate + ' neste mapa com a build do step (simulação + tabela de EXP do rAthena Renewal × multiplicador de EXP)' }, ['⏱ ' + (hr == null ? 'não sobe no mapa' : '≈ ' + fmtHours(hr))]) : null; })(),
           mp ? h('span', { class: 'stmap', title: 'Ampliar mapa', on: { click: function () { openMapModal(s.map, s.ate); } } }, [mapImg(s.map, 'mthumb'), h('span', null, [mp[0], h('small', null, [s.map])])]) : h('span', { class: 'mut' }, ['sem mapa']),
           h('span', { class: 'grow' }),
           h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok', title: 'Pontos de atributo usados / disponíveis no Nv ' + s.ate }, [fmt(p.used) + ' / ' + fmt(p.tot) + ' pts']),
@@ -1457,6 +1490,9 @@
     function lvAtX(e) { var r = slider.getBoundingClientRect(), f = (e.clientX - r.left - 8) / Math.max(1, r.width - 16); return Math.round(1 + Math.max(0, Math.min(1, f)) * 174); }
     slider.addEventListener('mousemove', function (e) { var v = lvAtX(e); if (v !== tipLv) { tipLv = v; showTip(e, lvTip(v)); } else moveTip(e); });
     slider.addEventListener('mouseleave', function () { tipLv = 0; hideTip(); });
+    // no celular não há “passar o mouse”: arrastar o dedo na régua mostra as diferenças do nível
+    slider.addEventListener('touchmove', function (e) { var t0 = e.touches[0]; if (!t0) return; var v = lvAtX(t0); if (v !== tipLv) { tipLv = v; showTip(t0, lvTip(v)); } else moveTip(t0); }, { passive: true });
+    slider.addEventListener('touchend', function () { tipLv = 0; setTimeout(hideTip, 1500); });
     lvBox.appendChild(h('div', { class: 'lvhead' }, [h('h3', null, ['Nível do guia']), lvNum,
       h('span', { class: 'grow' }),
       h('button', { class: 'sm ghost', on: { click: function () { gLv = L = b.lv; slider.value = L; lvNum.textContent = L; paintSlide(); drawDist(); drawRuler(); drawMaps(); } } }, ['Ir para o nível da build (' + b.lv + ')'])]));
@@ -4283,6 +4319,44 @@
       h('div', { class: 'tip' }, ['Planeje na página Árvores e use “Usar o preset na build” para trazer a marcação. As resistências da Influência de Marabô entram nos status no Inferno e no Abismo; as Bênçãos de Freya são bônus de conta (EXP do Caos, refino e drops).'])]);
   }
 
+  // ---------- primeiro uso: tour curto (aparece uma vez; “Como usar” no rodapé abre de novo) ----------
+  var TOUR_K = 'yggplanner.tour';
+  var TOUR = [
+    { sel: '#bCls', t: 'Escolha a classe', d: 'Comece pela classe final da build (ex.: Sumo Sacerdote). O guia, as árvores e os cálculos seguem a classe escolhida.' },
+    { tab: 'guide', sel: '.lvcard', t: 'O guia nível a nível', d: 'Arraste a régua para ver a build em cada nível. Passando o mouse (ou o dedo) aparece o que muda naquele nível: atributos e habilidades.' },
+    { tab: 'guide', sel: '.stcard', t: 'Monte a jornada em steps', d: 'Cada step é a build completa numa faixa de nível: mapa, instrução, classe e nível de classe, atributos, equipamentos e habilidades. Clique em “＋ Adicionar step” para criar o Step 1.' },
+    { tab: 'guide', sel: '.jcard', t: 'Veja a jornada inteira', d: 'O gráfico mostra os atributos do Nv 1 ao 175, os steps, as trocas de classe e os mapas. A lista de steps estima o tempo de cada um.' },
+    { tab: 'status', sel: '.stgbar', t: 'As abas editam o step ativo', d: 'Status, Equipamentos e Habilidades mostram o step escolhido nesta barra. “⇄ Comparar” põe dois steps (ou builds salvas) lado a lado.' },
+    { sel: '#btnUndo', t: 'Sem medo de errar', d: 'Desfaça e refaça com ↶ ↷ ou Ctrl+Z / Ctrl+Y. Tudo fica salvo no navegador; “Salvar” guarda na biblioteca e “Link” gera um link para compartilhar.' }];
+  var tourEl = null;
+  function tourEnd(done) { if (tourEl) { tourEl.remove(); tourEl = null; } window.removeEventListener('resize', tourPos); try { localStorage.setItem(TOUR_K, done ? 'ok' : 'skip'); } catch (e) { } }
+  var tourI = 0;
+  function tourPos() {
+    if (!tourEl) return; var st = TOUR[tourI], el = $(st.sel), hole = tourEl.firstChild, bub = tourEl.lastChild;
+    if (!el) { hole.style.display = 'none'; bub.style.left = '50%'; bub.style.top = '30%'; bub.style.transform = 'translateX(-50%)'; return; }
+    var r = el.getBoundingClientRect(), pad = 6; hole.style.display = 'block';
+    hole.style.left = (r.left - pad) + 'px'; hole.style.top = (r.top - pad) + 'px'; hole.style.width = (r.width + pad * 2) + 'px'; hole.style.height = Math.min(r.height + pad * 2, innerHeight - 20) + 'px';
+    var bw = Math.min(340, innerWidth - 20), x = Math.max(10, Math.min(innerWidth - bw - 10, r.left)), below = r.bottom + 12 + 170 < innerHeight;
+    bub.style.width = bw + 'px'; bub.style.left = x + 'px'; bub.style.transform = '';
+    var tall = r.height > innerHeight * 0.55;
+    bub.style.top = (tall ? innerHeight - bub.offsetHeight - 10 : below ? Math.min(r.bottom + 12, innerHeight - 190) : Math.max(10, r.top - 12 - bub.offsetHeight)) + 'px';
+  }
+  function tourShow(i) {
+    tourI = i; var st = TOUR[i]; if (!st) { tourEnd(true); toast('Pronto! Bom planejamento.'); return; }
+    if (st.tab && tab !== st.tab) goTab(st.tab);
+    if (!tourEl) { tourEl = h('div', { class: 'tour' }, [h('div', { class: 'tourhole' }), h('div', { class: 'tourbub' })]); document.body.appendChild(tourEl); window.addEventListener('resize', tourPos); }
+    var bub = tourEl.lastChild; bub.innerHTML = '';
+    bub.appendChild(h('small', { class: 'mut' }, ['Como usar · ' + (i + 1) + ' de ' + TOUR.length]));
+    bub.appendChild(h('h4', null, [st.t])); bub.appendChild(h('p', null, [st.d]));
+    bub.appendChild(h('div', { class: 'row' }, [h('button', { class: 'sm ghost', on: { click: function () { tourEnd(false); } } }, ['Pular']), h('span', { class: 'grow' }),
+      i ? h('button', { class: 'sm', on: { click: function () { tourShow(i - 1); } } }, ['← Voltar']) : null,
+      h('button', { class: 'sm pri', on: { click: function () { tourShow(i + 1); } } }, [i === TOUR.length - 1 ? 'Começar' : 'Próximo →'])]));
+    var el = $(st.sel); if (el) el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.55 ? 'start' : 'center' });
+    setTimeout(tourPos, 60);
+  }
+  function tourStart() { tourShow(0); }
+  function tourMaybe() { var v = null; try { v = localStorage.getItem(TOUR_K); } catch (e) { } if (!v && !location.hash) setTimeout(tourStart, 700); }
+
   // ---------- início ----------
   function init() {
     var m = location.hash.match(/#b=([^&]+)/);
@@ -4294,6 +4368,9 @@
       .catch(function (e) { dropHash(); toast('Link inválido (' + ((e && e.message) || 'erro') + '): abrindo a build salva neste navegador'); });
     try { var cid = localStorage.getItem(CUR), e = cid && libGet()[cid]; if (e) { curId = cid; savedSnap = JSON.stringify(ensure(e.b)); } } catch (x) { }
     initHeader(); syncHeader(); recompute(); drawStats(); drawTab(); updateState(); undoInit();
+    var dv = $('#dver'), V = Y.dataVer; if (dv && V && V.gerado) { var dd = V.gerado.split('-'); dv.textContent = ' · dados de ' + dd[2] + '/' + dd[1] + '/' + dd[0]; dv.title = 'Data em que os dados (itens, monstros, mapas, árvores) foram gerados por tools/regen.py' + (V.jogo ? ' · versão dos dados da interface do jogo: ' + V.jogo : ''); }
+    var fl = $('#chlogLink'); if (fl && !$('#tourLink')) { var tl = h('a', { href: '#', id: 'tourLink', on: { click: function (e) { e.preventDefault(); tourStart(); } } }, ['Como usar']); fl.parentNode.insertBefore(tl, fl.nextSibling); fl.parentNode.insertBefore(document.createTextNode(' · '), tl); }
+    tourMaybe();
     // descrições dos itens do cliente (só aparecem nos detalhes do item): carregam depois da primeira tela
     setTimeout(function () { var sc = document.createElement('script'); sc.src = 'data/citems_f.js?v=' + VERSION; document.body.appendChild(sc); }, 400);
   }
