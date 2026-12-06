@@ -4,6 +4,23 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.4', d: '2026-12-06', t: 'Reset e troca de classe nos steps; comparador de níveis no guia',
+    g: [
+      ['Reset e troca de classe', [
+        'A janela do step ganhou “Reset no início do step” para atributos e para habilidades, com botões para zerar e redistribuir (as habilidades de missão ficam).',
+        'Com reset marcado, o step mostra a nova distribuição a partir do zero, e o guia nível a nível recomeça do zero no início do step.',
+        'Troca de classe e resets aparecem como marcos na lista de steps, no guia, na régua de níveis e no gráfico da jornada (▲ e ↺).',
+        'Um step que baixa pontos de um atributo ou habilidade sem reset marcado ganha um aviso (“baixa pontos sem reset”).',
+        'As diferenças entre steps mostram também as habilidades que desceram.'
+      ]],
+      ['Comparador no guia', [
+        'Novo quadro “Diferenças” no card Nível do guia: compara o nível escolhido com o nível anterior, com o início do step ou com o fim do step anterior (ou com um nível qualquer).',
+        'Cada atributo aparece com antes → depois e a diferença em verde ou vermelho; as habilidades aparecem com ícone, separadas entre as que sobem e as que descem.',
+        'A dica ao passar o mouse na régua mostra antes → depois, ícones das habilidades, valores negativos em vermelho e os marcos do nível.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.3', d: '2026-12-06', t: 'Novo layout da aba Guia',
     g: [
       ['Guia', [

@@ -401,15 +401,36 @@
     var tr = {}; Object.keys(b.tree || {}).forEach(function (a) { if (b.tree[a]) tr[a] = b.tree[a]; });
     return { de: de, ate: ate, map: map || '', st: cl(b.stats), tr: tr, nota: nota || '' };
   }
+  // com reset no step, a comparação parte do zero (atributos em 1, árvore vazia) em vez do step anterior
   function stepDiff(prev, s) {
-    var out = [];
+    var out = []; if (s.rsa) prev = null;
     E.ST.forEach(function (k) { var d = s.st[k] - (prev ? prev.st[k] : 1); if (d) out.push((d > 0 ? '+' : '') + d + ' ' + STN3[k]); });
     return out;
   }
   function stepSkDiff(prev, s) {
-    var out = [];
+    var out = []; if (s.rsh) prev = null;
     Object.keys(s.tr).forEach(function (a) { var p = prev ? prev.tr[a] || 0 : 0; if (s.tr[a] > p) out.push({ ae: a, de: p, lv: s.tr[a] }); });
+    if (prev) Object.keys(prev.tr).forEach(function (a) { var x = s.tr[a] || 0; if (x < prev.tr[a]) out.push({ ae: a, de: prev.tr[a], lv: x, down: 1 }); });
     return out;
+  }
+  // atributos / habilidades que baixaram em relação ao step anterior sem reset marcado (no jogo só dá com reset)
+  function stDrop(prev, s) { return !prev || s.rsa ? [] : E.ST.filter(function (k) { return (s.st[k] || 1) < (prev.st[k] || 1); }); }
+  function skDrop(prev, s) { return !prev || s.rsh ? [] : Object.keys(prev.tr).filter(function (a) { return (s.tr[a] || 0) < prev.tr[a]; }); }
+  // marcos do step: troca de classe e resets (aparecem na lista, no guia e no gráfico)
+  function stepEvents(prev, s, jb) {
+    var T = tabsOf(), out = [], j1 = jb || jobOf(s), j0 = prev ? jobOf(prev) : null;
+    if (j0 && j1.jc > j0.jc) out.push({ k: 'job', t: '▲ Troca de classe: ' + (T[j0.jc] || {}).n + ' → ' + (T[j1.jc] || {}).n, tt: 'Neste step o personagem muda para ' + (T[j1.jc] || {}).n + ' (Nv ' + s.de + ')' });
+    if (s.rsa) out.push({ k: 'rsa', t: '↺ Reset de atributos', tt: 'No início do step (Nv ' + s.de + ') os atributos são resetados e redistribuídos do zero' });
+    if (s.rsh) out.push({ k: 'rsh', t: '↺ Reset de habilidades', tt: 'No início do step (Nv ' + s.de + ') as habilidades são resetadas e redistribuídas do zero' });
+    return out;
+  }
+  function evChips(ev) { return ev.map(function (e) { return h('span', { class: 'evchip ' + e.k, title: e.tt }, [e.t]); }); }
+  // linha de diferenças: atributos (+ verde, − vermelho) e habilidades com ícone
+  function diffLine(dd, sd, lead) {
+    var w = h('div', { class: 'dline' }, lead ? [h('small', null, [lead])] : []);
+    dd.forEach(function (x) { w.appendChild(h('span', { class: 'dv ' + (x.charAt(0) === '-' ? 'neg' : 'pos') }, [x])); });
+    sd.forEach(function (x) { var c = h('span', { class: 'dk ' + (x.down ? 'neg' : x.de ? 'pos' : 'new') }, [skillIcon(x.ae), skLabel(x.ae) + ' ', h('b', null, [x.de + '→' + x.lv])]); skTip(c, x.ae, x.lv || x.de, null); w.appendChild(c); });
+    return w;
   }
   // novo step: no fim da jornada, começando como cópia do step ativo (ou da build livre, que vira o Step 1)
   function stepNew() {
@@ -436,6 +457,11 @@
     var iAte = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: cur0.ate, style: 'width:64px' });
     var iNota = h('textarea', { class: 'stnota', placeholder: 'Instrução do step (obrigatória): ex. “upar no mapa até o Nv 32, priorizando FOR e Golpe Fulminante; fazer a missão de liberação do T2”' }, [cur0.nota || '']);
     var iCaos = h('input', { type: 'checkbox', checked: cur0.caos !== false });
+    var rs = { a: !!cur0.rsa, h: !!cur0.rsh };
+    var iRa = h('input', { type: 'checkbox', checked: rs.a, on: { change: function () { rs.a = iRa.checked; draw(); } } });
+    var iRh = h('input', { type: 'checkbox', checked: rs.h, on: { change: function () { rs.h = iRh.checked; draw(); } } });
+    function zeroSt() { E.ST.forEach(function (k) { b.stats[k] = 1; }); rs.a = iRa.checked = true; refresh(false); draw(); toast('Atributos zerados: redistribua para este step'); }
+    function zeroSk() { var q = {}; tabsOf().forEach(function (tb) { tb.sk.forEach(function (x) { if (x[5] && b.tree[x[0]]) q[x[0]] = b.tree[x[0]]; }); }); b.tree = q; rs.h = iRh.checked = true; refresh(false); draw(); toast('Habilidades zeradas (as de missão ficam): redistribua para este step'); }
     var JT = tabsOf(), job = jobOf(cur0), mtab = Math.min(job.jc, Math.max(0, JT.length - 1));
     var iJc = h('select', { on: { change: function () { job.jc = +iJc.value; job.jl = Math.min(job.jl, jobMax(JT, job.jc)); iJl.value = job.jl; draw(); } } }, JT.map(function (tb, i) { return h('option', { value: i, selected: i === job.jc }, [tb.n]); }));
     var iJl = h('input', { type: 'number', class: 'num', min: 1, max: 70, value: job.jl, style: 'width:56px', on: { change: function () { job.jl = Math.max(1, Math.min(jobMax(JT, job.jc), +iJl.value || 1)); draw(); } } });
@@ -453,6 +479,11 @@
         h('div', { class: 'row' }, [iNota]),
         h('div', { class: 'row' }, [h('label', { class: 'inl', title: 'Em que classe o personagem está neste step e o nível de classe: cada nível dá 1 ponto de habilidade' }, ['Classe ', iJc, ' Nv de classe ', iJl]),
           h('span', { class: 'grow' }), h('label', { class: 'inl', title: 'Os bônus da Árvore do Caos entram nos status e na simulação deste step' }, [iCaos, ' Árvore do Caos ativa neste step'])]),
+        prev ? h('div', { class: 'row strst' }, [h('b', null, ['Reset no início do step:']),
+          h('label', { class: 'inl', title: 'Os atributos são resetados no Nv ' + cur0.de + ' e redistribuídos do zero: o step pode ter menos pontos num atributo do que o anterior' }, [iRa, ' Atributos']),
+          h('button', { class: 'sm ghost', title: 'Põe todos os atributos em 1 para redistribuir', on: { click: zeroSt } }, ['zerar atributos']),
+          h('label', { class: 'inl', title: 'As habilidades são resetadas e redistribuídas do zero (as de missão ficam)' }, [iRh, ' Habilidades']),
+          h('button', { class: 'sm ghost', title: 'Tira todos os pontos de habilidade (menos os de missão) para redistribuir', on: { click: zeroSk } }, ['zerar habilidades'])]) : null,
         box, msg,
         h('div', { class: 'row' }, [h('span', { class: 'grow' }), h('button', { on: { click: cancel } }, [nw ? 'Cancelar (descarta o step)' : 'Fechar']), saveBt])]);
     }
@@ -468,7 +499,9 @@
       if (jf.jc !== job.jc || jf.jl !== job.jl) { up = (up ? up + ' ' : '') + 'O nível de classe subiu para ' + jobName(jf) + ' para caber as habilidades.'; job.jc = jf.jc; job.jl = jf.jl; iJc.value = job.jc; iJl.value = job.jl; }
       iJl.max = jobMax(JT, job.jc);
       var p = stepPts(L, b.stats), bd = skBudget(b.tree || {}, job);
-      var cur = stepSnap(+iDe.value, L, map, ''), dd = stepDiff(prev, cur), sd = stepSkDiff(prev, cur);
+      var cur = stepSnap(+iDe.value, L, map, ''); cur.rsa = rs.a; cur.rsh = rs.h;
+      var dd = stepDiff(prev, cur), sd = stepSkDiff(prev, cur), ev = stepEvents(prev, cur, job);
+      if (ev.length) box.appendChild(h('div', { class: 'evrow' }, evChips(ev)));
       box.appendChild(h('div', { class: 'tip' }, [(nw ? 'O step começou como cópia. ' : '') + 'Atributos, equipamentos e habilidades do step são os das abas Status, Equipamentos e Habilidades enquanto ele estiver ativo. Os atributos também podem ser ajustados aqui.']));
       if (up) box.appendChild(h('div', { class: 'note ok' }, [h('i', null, ['▲']), up]));
       box.appendChild(h('div', { class: 'stpts' }, [
@@ -482,16 +515,20 @@
       box.appendChild(miniTree(function () { draw(); }));
       if (map) { var me = mapEval(map, L, +iDe.value || 1); if (me) box.appendChild(me); }
       var wn = [], pr = stepProblems(L, b.stats, b.tree || {}, map, iNota.value, wn, job);
+      var sdr = stDrop(prev, cur), kdr = skDrop(prev, cur);
+      if (sdr.length) wn.push('Atributos abaixo do step anterior (' + sdr.map(function (k) { return STN3[k] + ' ' + prev.st[k] + '→' + cur.st[k]; }).join(', ') + '): no jogo isso só dá com reset. Marque “Reset no início do step: Atributos”.');
+      if (kdr.length) wn.push('Habilidades abaixo do step anterior (' + kdr.map(function (a) { return skLabel(a) + ' ' + prev.tr[a] + '→' + (cur.tr[a] || 0); }).join(', ') + '): no jogo isso só dá com reset. Marque “Reset no início do step: Habilidades”.');
       msg.innerHTML = ''; pr.forEach(function (x) { msg.appendChild(h('div', { class: 'reqw' }, ['⚠ ' + x])); });
       wn.forEach(function (x) { msg.appendChild(h('div', { class: 'reqi' }, ['ℹ ' + x])); });
       saveBt.disabled = !!pr.length; saveBt.textContent = pr.length ? 'Falta ' + pr.length + ' item(ns) para salvar' : nw ? '＋ Adicionar como step ' + (idx + 1) : 'Salvar step ' + (idx + 1);
-      if (prev) box.appendChild(h('div', { class: 'tip' }, ['Desde o step anterior: ' + (dd.length ? dd.join(' · ') : 'atributos iguais') + (sd.length ? ' · habilidades: ' + sd.map(function (x) { return skLabel(x.ae) + ' ' + x.de + '→' + x.lv; }).join(', ') : '')]));
+      if (prev) box.appendChild(dd.length || sd.length ? diffLine(dd, sd, rs.a || rs.h ? 'Nova distribuição (reset)' + (rs.a && rs.h ? '' : rs.a ? ' de atributos; habilidades desde o step anterior' : ' de habilidades; atributos desde o step anterior') + ':' : 'Desde o step anterior:') : h('div', { class: 'tip' }, ['Desde o step anterior: nada mudou']));
     }
     iDe.addEventListener('change', draw); iAte.addEventListener('change', draw); iNota.addEventListener('input', draw);
     function save1() {
       var a = Math.max(1, Math.min(175, +iDe.value || 1)), z = Math.max(a, Math.min(175, +iAte.value || a));
       if (stepProblems(z, b.stats, b.tree || {}, map, iNota.value.trim(), null, job).length) { draw(); return; }
       var s = S[idx]; s.de = a; s.ate = z; s.map = map; s.nota = iNota.value.trim(); s.caos = iCaos.checked; s.jc = job.jc; s.jl = job.jl;
+      if (rs.a) s.rsa = 1; else delete s.rsa; if (rs.h) s.rsh = 1; else delete s.rsh;
       b.lv = z; stepSync(); stepsToGuide(); gLv = z; syncHeader();
       closeModal(); save(); refresh(true); toast(nw ? 'Step ' + (idx + 1) + ' adicionado' : 'Step ' + (idx + 1) + ' atualizado');
     }
@@ -660,7 +697,8 @@
     var ol = h('ol', { class: 'stlist' });
     S.forEach(function (s, i) {
       var prev = S[i - 1], p = stepPts(s.ate, s.st), dd = stepDiff(prev, s), sd = stepSkDiff(prev, s), mp = s.map && Y.maps[s.map];
-      var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv, null); return ch; }));
+      var ev = stepEvents(prev, s), drp = stDrop(prev, s).length || skDrop(prev, s).length;
+      var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' + (x.down ? ' down' : '') }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv || x.de, null); return ch; }));
       ol.appendChild(h('li', { class: 'stit' }, [
         h('div', { class: 'sth' }, [h('b', { class: 'stn' }, ['Step ' + (i + 1)]), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]), h('span', { class: 'chip', title: 'Classe e nível de classe no fim do step (pontos de habilidade)' }, [jobName(jobOf(s))]),
           (function () { var hr = stepHours(i); return s.map ? h('span', { class: 'chip ' + (hr == null ? 'bad' : ''), title: 'Tempo estimado para ir do Nv ' + s.de + ' ao ' + s.ate + ' neste mapa com a build do step (simulação + tabela de EXP do rAthena Renewal × multiplicador de EXP)' }, ['⏱ ' + (hr == null ? 'não sobe no mapa' : '≈ ' + fmtHours(hr))]) : null; })(),
@@ -673,7 +711,8 @@
           h('button', { class: 'sm ghost', on: { click: function () { stepMove(i, 1); stepsToGuide(); save(); refresh(true); } } }, ['↓']),
           h('button', { class: 'sm ghost', title: 'Remover step', on: { click: function () { if (confirm('Remover o Step ' + (i + 1) + '? Os equipamentos, atributos e habilidades dele vão junto.')) { stepRemove(i); stepsToGuide(); save(); refresh(true); } } } }, ['✕'])])]),
         h('div', { class: 'stattr' }, E.ST.map(function (k) { return h('span', null, [h('small', null, [STN3[k]]), h('b', null, [String(s.st[k])])]); })),
-        dd.length ? h('div', { class: 'tip' }, [(prev ? 'Desde o step anterior: ' : 'Distribuição: ') + dd.join(' · ')]) : null,
+        ev.length || drp ? h('div', { class: 'evrow' }, evChips(ev).concat(drp ? [h('span', { class: 'evchip bad', title: 'Este step tem menos pontos que o anterior num atributo ou habilidade, mas não marca reset. Abra o ✎ e marque o reset.' }, ['⚠ baixa pontos sem reset'])] : [])) : null,
+        dd.length ? diffLine(dd, [], !prev ? 'Distribuição:' : s.rsa ? 'Nova distribuição (reset):' : 'Desde o step anterior:') : null,
         sd.length ? sk : null,
         s.nota ? h('div', { class: 'note ok' }, [h('i', null, ['✦']), s.nota]) : null]));
     });
@@ -1258,6 +1297,7 @@
   function moveIt(arr, i, d) { var j = i + d; if (j < 0 || j >= arr.length) return; var x = arr[i]; arr[i] = arr[j]; arr[j] = x; }
   // progressão de habilidades: expande a ordem do guia ponto a ponto (com pré-requisitos) e dá o nível de cada ponto
   var gPP = true;
+  var gCmp = 'step';  // comparador do nível do guia: 'prev' (nível anterior), 'step' (início do step), 'pstep' (fim do step anterior) ou um nível fixo
   function skRanges(T, G) {
     var D0 = [[10, 55], [55, 120], [120, 175]];
     return T.map(function (tb, i) { var r = (G.skLv || [])[i]; return r && r.length === 2 ? r : (T.length === 1 ? [10, Math.min(175, 10 + tb.pts)] : D0[Math.min(i, 2)]); });
@@ -1454,7 +1494,7 @@
       S.forEach(function (s, i) { if (!cov && s.de <= Lv && Lv <= s.ate) { cov = s; pi = i; } if (s.ate < Lv && (!last || s.ate >= last.s.ate)) last = { s: s, i: i }; });
       if (!cov) return last ? { st: last.s.st, tr: last.s.tr, src: 'Step ' + (last.i + 1) + ' concluído' } : { st: st0, tr: {}, src: 'antes do Step 1' };
       if (Lv >= cov.ate) return { st: cov.st, tr: cov.tr, src: 'Step ' + (pi + 1) + ' (Nv ' + cov.de + '–' + cov.ate + ')' };
-      var pv = S[pi - 1], st = cp(pv ? pv.st : st0), tr = cp(pv ? pv.tr : {});
+      var pv = S[pi - 1], st = cp(pv && !cov.rsa ? pv.st : st0), tr = cp(pv && !cov.rsh ? pv.tr : {});
       // atributos: com os pontos do nível, sobe um ponto por vez o atributo mais longe do alvo do step
       var bud = E.statPointsTotal(Lv, b.cls) + (b.bonusPts || 0) - E.statSpent(st);
       for (;;) {
@@ -1474,17 +1514,56 @@
       });
       return { st: st, tr: tr, src: 'Step ' + (pi + 1) + ' (Nv ' + cov.de + '–' + cov.ate + ')' };
     }
+    // diferenças entre dois estados (atributos e habilidades)
+    function stDelta(A, B) { return E.ST.map(function (k) { var x = A.st[k] || 1, y = B.st[k] || 1; return { k: k, a: x, b: y, d: y - x }; }); }
+    function skDelta(A, B) {
+      var all = {}, out = []; Object.keys(A.tr || {}).concat(Object.keys(B.tr || {})).forEach(function (ae) { all[ae] = 1; });
+      tabsOf().forEach(function (tb) { tb.sk.forEach(function (x) { if (all[x[0]]) { var a = A.tr[x[0]] || 0, c = B.tr[x[0]] || 0; if (a !== c) out.push({ ae: x[0], a: a, b: c }); delete all[x[0]]; } }); });
+      Object.keys(all).forEach(function (ae) { var a = A.tr[ae] || 0, c = B.tr[ae] || 0; if (a !== c) out.push({ ae: ae, a: a, b: c }); });
+      return out;
+    }
+    // marcos (troca de classe e resets) dos steps que começam entre os níveis A (exclusive) e B (inclusive)
+    function evBetween(A, B) {
+      var S = b.steps || [], out = [];
+      S.forEach(function (s, i) { if (s.de > A && s.de <= B) stepEvents(S[i - 1], s).forEach(function (e) { e.t = e.t + ' (Nv ' + s.de + ', Step ' + (i + 1) + ')'; out.push(e); }); });
+      return out;
+    }
     function lvTip(Lv) {
-      var a = lvState(Lv), p = Lv > 1 ? lvState(Lv - 1) : null, ds = [], dk = [];
-      E.ST.forEach(function (k) { var d = (a.st[k] || 1) - (p ? p.st[k] || 1 : 1); if (d) ds.push((d > 0 ? '+' : '') + d + ' ' + STN3[k]); });
-      var all = {}; Object.keys(a.tr).concat(p ? Object.keys(p.tr) : []).forEach(function (ae) { all[ae] = 1; });
-      Object.keys(all).forEach(function (ae) { var x = a.tr[ae] || 0, y = p ? p.tr[ae] || 0 : 0; if (x !== y) dk.push(skLabel(ae) + ' ' + y + '→' + x); });
+      var a = lvState(Lv), p = Lv > 1 ? lvState(Lv - 1) : null, ds = stDelta(p || { st: {} }, a).filter(function (x) { return x.d; }), dk = skDelta(p || { tr: {} }, a), ev = Lv > 1 ? evBetween(Lv - 1, Lv) : [];
       var gain = E.statPointsTotal(Lv, b.cls) - (Lv > 1 ? E.statPointsTotal(Lv - 1, b.cls) : 0);
       return h('div', { class: 'lvtip' }, [h('b', { class: 'h' }, ['Nv ' + Lv + ' · ' + a.src]),
+        ev.length ? h('div', { class: 'evrow' }, evChips(ev)) : null,
         h('small', null, [(Lv > 1 ? '+' + gain + ' pontos de atributo neste nível' : 'pontos iniciais: ' + gain) + ' · diferenças para o Nv ' + (Lv - 1 || 1)]),
-        h('div', { class: 'lvd' }, ds.length ? ds.map(function (x) { return h('span', null, [x]); }) : [h('small', null, ['Atributos: nada distribuído neste nível'])]),
-        h('div', { class: 'lvd' }, dk.length ? dk.map(function (x) { return h('span', { class: 'sk' }, [x]); }) : [h('small', null, ['Habilidades: nenhum ponto neste nível'])]),
+        h('div', { class: 'lvd' }, ds.length ? ds.map(function (x) { return h('span', { class: x.d < 0 ? 'neg' : '' }, [STN3[x.k] + ' ' + x.a + '→' + x.b + ' (' + (x.d > 0 ? '+' : '') + x.d + ')']); }) : [h('small', null, ['Atributos: nada distribuído neste nível'])]),
+        h('div', { class: 'lvd' }, dk.length ? dk.map(function (x) { return h('span', { class: 'sk' + (x.b < x.a ? ' neg' : '') }, [skillIcon(x.ae), skLabel(x.ae) + ' ' + x.a + '→' + x.b]); }) : [h('small', null, ['Habilidades: nenhum ponto neste nível'])]),
         h('small', null, ['Total: ' + E.ST.map(function (k) { return STN3[k] + ' ' + (a.st[k] || 1); }).join(' · ')])]);
+    }
+    // comparador: estado no nível do guia contra um nível de referência (nível anterior, início do step ou step anterior)
+    var cmpBox = h('div', { class: 'gcmp' });
+    function cmpRef() {
+      var S = b.steps || [], cov = -1; S.forEach(function (s, i) { if (cov < 0 && s.de <= L && L <= s.ate) cov = i; });
+      if (typeof gCmp === 'number') return { lv: Math.max(1, Math.min(175, gCmp)), n: 'Nv fixo' };
+      if (gCmp === 'prev' || !S.length) return { lv: Math.max(1, L - 1), n: 'nível anterior' };
+      if (gCmp === 'pstep') { var pi = cov >= 0 ? cov - 1 : S.filter(function (s) { return s.ate < L; }).length - 1; return pi >= 0 ? { lv: S[pi].ate, n: 'fim do Step ' + (pi + 1) } : { lv: 1, n: 'início (Nv 1)' }; }
+      return cov >= 0 ? { lv: Math.max(1, S[cov].de - 1), n: 'antes do Step ' + (cov + 1) } : { lv: Math.max(1, L - 1), n: 'nível anterior' };
+    }
+    function drawCmp() {
+      cmpBox.innerHTML = '';
+      var r = cmpRef(), A = r.lv, sa = lvState(A), sb = lvState(L), S = b.steps || [];
+      var dst = stDelta(sa, sb), dsk = skDelta(sa, sb), ev = evBetween(Math.min(A, L), Math.max(A, L));
+      var inA = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: A, style: 'width:58px', title: 'Nível de referência', on: { change: function (e) { gCmp = Math.max(1, Math.min(175, +e.target.value || 1)); drawCmp(); } } });
+      function mb(k, t, tt) { return h('button', { class: gCmp === k ? 'on' : '', title: tt, on: { click: function () { gCmp = k; drawCmp(); } } }, [t]); }
+      cmpBox.appendChild(h('div', { class: 'gch' }, [h('b', null, ['Diferenças: Nv ', inA, ' → Nv ' + L]), h('small', { class: 'mut' }, [' (' + r.n + ')']), h('span', { class: 'grow' }),
+        h('span', { class: 'seg2' }, [mb('prev', 'Nível anterior', 'Compara com o nível logo antes'), S.length ? mb('step', 'Início do step', 'Compara com o nível antes do step que cobre este nível: mostra tudo o que o step já mudou') : null, S.length ? mb('pstep', 'Step anterior', 'Compara com o fim do step anterior') : null])]));
+      if (ev.length) cmpBox.appendChild(h('div', { class: 'evrow' }, evChips(ev)));
+      var pa = E.statPointsTotal(A, b.cls) + (b.bonusPts || 0), pb = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0);
+      cmpBox.appendChild(h('div', { class: 'cgrid' }, dst.map(function (x) {
+        return h('div', { class: 'cst' + (x.d > 0 ? ' pos' : x.d < 0 ? ' neg' : '') }, [h('small', null, [STN3[x.k]]), h('span', null, [String(x.a), h('i', null, ['→']), h('b', null, [String(x.b)])]), h('em', null, [x.d ? (x.d > 0 ? '+' : '') + x.d : '='])]);
+      }).concat([h('div', { class: 'cst pts' }, [h('small', null, ['Pontos']), h('span', null, [fmt(E.statSpent(sa.st)), h('i', null, ['→']), h('b', null, [fmt(E.statSpent(sb.st))])]), h('em', null, ['de ' + fmt(pa) + ' → ' + fmt(pb)])])])));
+      var up = dsk.filter(function (x) { return x.b > x.a; }), dn = dsk.filter(function (x) { return x.b < x.a; });
+      function chip(x) { var c = h('span', { class: 'ck ' + (x.b < x.a ? 'neg' : x.a ? 'pos' : 'new') }, [skillIcon(x.ae), h('span', null, [skLabel(x.ae)]), h('b', null, [x.a + '→' + x.b])]); skTip(c, x.ae, x.b || x.a, null); return c; }
+      cmpBox.appendChild(h('div', { class: 'cks' }, up.length || dn.length ? [up.length ? h('div', null, [h('small', null, ['Habilidades que sobem (' + up.length + ')'])].concat(up.map(chip))) : null,
+        dn.length ? h('div', null, [h('small', null, ['Habilidades que descem (' + dn.length + ')'])].concat(dn.map(chip))) : null] : [h('small', { class: 'mut' }, ['Habilidades: nenhuma mudança entre os dois níveis.'])]));
     }
     var tipLv = 0;
     function lvAtX(e) { var r = slider.getBoundingClientRect(), f = (e.clientX - r.left - 8) / Math.max(1, r.width - 16); return Math.round(1 + Math.max(0, Math.min(1, f)) * 174); }
@@ -1500,6 +1579,7 @@
     lvBox.appendChild(h('div', { class: 'lvticks' }, [1, 25, 50, 75, 100, 125, 150, 175].filter(function (x) { return !MILES.some(function (m) { return Math.abs(m[0] - x) < 10; }); }).map(function (x) { return h('span', { style: 'left:' + ((x - 1) / 174 * 100) + '%' }, [String(x)]); })
       .concat(MILES.map(function (m) { return h('span', { class: 'mtick', style: 'left:' + ((m[0] - 1) / 174 * 100) + '%', title: 'Nv ' + m[0] + ': abre a missão que libera os mapas ' + m[1] }, [m[0] + ' · ' + m[1]]); }))));
     lvBox.appendChild(rulerBox);
+    lvBox.appendChild(cmpBox);
     t.appendChild(lvBox);
     function drawRuler() {
       rulerBox.innerHTML = '';
@@ -1538,6 +1618,7 @@
         svg.appendChild(el('text', { x: xx(s2.de) + 3, y: Y0 + 8, class: 'jt js' }, 'S' + (i + 1)));
         var pj = i ? jobOf(S[i - 1]).jc : jobOf(s2).jc;
         if (i && jobOf(s2).jc > pj) { var cx = xx(s2.de); svg.appendChild(el('text', { x: cx + 3, y: Y0 + 20, class: 'jt jc' }, '▲ ' + (tabsOf()[jobOf(s2).jc] || {}).n)); }
+        if (i && (s2.rsa || s2.rsh)) { var rt = el('text', { x: xx(s2.de) + 3, y: Y0 + 32, class: 'jt jr' }, '↺ reset' + (s2.rsa && s2.rsh ? '' : s2.rsa ? ' atrib.' : ' habil.')); rt.appendChild(el('title', {}, 'Step ' + (i + 1) + ': reset de ' + (s2.rsa && s2.rsh ? 'atributos e habilidades' : s2.rsa ? 'atributos' : 'habilidades') + ' no Nv ' + s2.de)); svg.appendChild(rt); }
       });
       svg.appendChild(el('text', { x: X0, y: H - 4, class: 'jt' }, S.some(function (q) { return q.map; }) ? 'mapas dos steps' : ''));
       E.ST.forEach(function (k) {
@@ -1553,7 +1634,7 @@
       svg.addEventListener('click', function (e) { gLv = lvAt(e); hideTip(); drawTab(); });
       var leg = h('div', { class: 'jleg' }, E.ST.map(function (k) { return h('span', null, [h('i', { style: 'background:' + COL[k] }), STN3[k]]); }));
       return h('div', { class: 'card jcard' }, [h('div', { class: 'ch' }, [h('h3', null, ['Gráfico da jornada']), h('span', { class: 'grow' }), leg]),
-        svg, h('small', { class: 'mut' }, [S.length ? 'Atributos nível a nível pelos seus steps (S1, S2…), com as trocas de classe (▲) e os mapas. Clique para levar o nível do guia até ali.' : 'Atributos nível a nível pela ordem sugerida do guia. Crie steps para o gráfico seguir a sua jornada. Clique para levar o nível do guia até ali.'])]);
+        svg, h('small', { class: 'mut' }, [S.length ? 'Atributos nível a nível pelos seus steps (S1, S2…), com as trocas de classe (▲), os resets (↺) e os mapas. Clique para levar o nível do guia até ali.' : 'Atributos nível a nível pela ordem sugerida do guia. Crie steps para o gráfico seguir a sua jornada. Clique para levar o nível do guia até ali.'])]);
     }
     var cols = h('div', { class: 'gcols' }); t.appendChild(cols);
     var colL = h('div'), colR = h('div'); cols.appendChild(colL); cols.appendChild(colR);
@@ -1717,7 +1798,7 @@
         S.forEach(function (s, i) {
           var prev = S[i - 1], dd = stepDiff(prev, s), on = a.i === i;
           ol.appendChild(h('li', { class: on ? 'now' : s.ate < L ? 'done' : '', title: 'Clique para ir ao nível ' + s.ate, style: 'cursor:pointer', on: { click: function () { gLv = s.ate; drawTab(); } } },
-            [h('span', { class: 'pst' }, ['Step ' + (i + 1) + ': ' + (dd.length ? dd.join(' · ') : 'sem mudança')]), h('span', { class: 'plv' }, ['Nv ' + s.de + '–' + s.ate])]));
+            [h('span', { class: 'pst' }, ['Step ' + (i + 1) + ': '].concat(evChips(stepEvents(prev, s)), dd.length ? dd.map(function (x) { return h('span', { class: 'dv ' + (x.charAt(0) === '-' ? 'neg' : 'pos') }, [x]); }) : [h('small', { class: 'mut' }, ['sem mudança'])])), h('span', { class: 'plv' }, ['Nv ' + s.de + '–' + s.ate])]));
         });
         distBox.appendChild(h('div', { class: 'tip', style: 'margin-top:10px' }, ['Seus steps (o que cada um sobe):'])); distBox.appendChild(ol);
       } else {
@@ -1748,7 +1829,7 @@
       distBox.appendChild(det);
       if (G.traits && G.traits.length) distBox.appendChild(h('div', { class: 'tip' }, ['Traços (Nv 100+): ' + G.traits.map(function (s) { return TRN[s[0]] + ' ' + s[1]; }).join(' · ')]));
       distBox.appendChild(h('div', { class: 'tip' }, ['Barra clara: maior valor planejado. Barra cheia: valor nesse nível. Marcador: sua build atual (aba Status).']));
-      drawSk();
+      drawSk(); drawCmp();
     }
     drawDist();
 
