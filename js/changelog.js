@@ -4,6 +4,21 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.3.8', d: '2026-12-06', t: 'Árvores iguais às do jogo, nível que sobe sozinho e diferenças por nível no guia',
+    g: [
+      ['Árvores de habilidades', [
+        'Todas as abas seguem a janela de habilidades do jogo: mesmas habilidades e mesma posição. Entraram as que faltavam (ex.: Perícia com Maça no Noviço) e as que estavam na aba errada mudaram de lugar.'
+      ]],
+      ['Status e steps', [
+        'Os pontos de atributo nunca ficam negativos: pedir mais pontos do que o nível dá sobe o nível da build até caber. O nível também não desce abaixo do que os atributos distribuídos pedem.',
+        'Na janela do step, o “Nv até” sobe sozinho até caber os pontos de atributo e os pontos de habilidade de cada aba. Os atributos também podem ser ajustados ali com − e +.'
+      ]],
+      ['Guia', [
+        'Passar o mouse na régua “Nível do guia” mostra o que foi distribuído naquele nível em relação ao anterior: atributos e habilidades, pelos seus steps ou pela ordem sugerida do guia.'
+      ]]
+    ]
+  },
+  {
     v: '0.3.7', d: '2026-12-05', t: 'Steps completos, guia seguindo os steps e loot dos monstros',
     g: [
       ['Steps', [

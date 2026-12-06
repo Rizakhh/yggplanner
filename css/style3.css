@@ -661,3 +661,11 @@ table.loot td{padding:2px 6px;border-top:1px solid rgba(255,255,255,.06)}table.l
 table.loot tr.rare td{color:#e8c477}
 .stnota{width:100%;min-height:54px}.stprob{margin:6px 0}
 details.gsug{margin-top:10px}details.gsug summary{cursor:pointer;color:var(--gold)}
+.stattr.sted span{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:2px 4px}
+.stattr.sted small{grid-column:1/-1;text-align:center}
+.stattr.sted button{padding:0 6px;min-width:0;line-height:18px}
+.lvtip b.h{display:block;margin-bottom:4px}
+.lvtip .lvd{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
+.lvtip .lvd span{padding:1px 6px;border-radius:5px;background:rgba(120,200,140,.14);color:var(--ok,#8fd19e);font-size:12px}
+.lvtip .lvd span.sk{background:rgba(120,160,230,.14);color:#a9c4f5}
+.lvtip small{color:var(--faint)}
