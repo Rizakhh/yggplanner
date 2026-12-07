@@ -308,7 +308,7 @@
     // extras
     (b.extra || []).forEach(function (x) { if (x.k && x.v) add(B, x.k, +x.v); });
     // fontes externas (Árvore do Caos, consumíveis…) registradas pela interface
-    HOOKS.forEach(function (f) { f(b, B, notes, add); });
+    HOOKS.forEach(function (f) { f(b, B, notes, add, names); });  // names: itens e cartas equipados (para conjuntos)
     return { B: B, notes: notes, base: base, names: names, refs: refs };
   }
 

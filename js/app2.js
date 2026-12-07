@@ -2240,11 +2240,14 @@
       h('div', { class: 'petcur' }, cur ? [h('small', null, ['Pet equipado']), card(cur, true)] : [h('small', null, ['Nenhum pet equipado. Escolha um abaixo: o bônus da Lealdade Alta entra nos atributos e na simulação.'])]),
       h('div', { class: 'row petbar' }, [q, cnt]), box]);
   }
-  E.hooks.push(function (bb, B, notes, add) {
+  E.hooks.push(function (bb, B, notes, add, names) {
     var p = bb.pet && petById[bb.pet]; if (!p) return;
     (p.fx || []).forEach(function (f) {
-      if (f.s) Object.keys(f.s).forEach(function (k) { add(B, k, f.s[k]); });
-      else if (f.t) notes.push({ src: 'Pet ' + p.n, t: f.t, on: true });
+      // efeito de conjunto do pet (ex.: Eddga + Carta Eddga): só vale com a peça equipada
+      var on = !(f.c && f.c.set) || E.condMult(f.c, { b: bb, names: names || {}, refs: {} }) > 0;
+      if (f.s && on) Object.keys(f.s).forEach(function (k) { add(B, k, f.s[k]); });
+      else if (f.t) notes.push({ src: 'Pet ' + p.n, t: f.t, on: on });
+      else if (f.s) notes.push({ src: 'Pet ' + p.n, t: 'Conjunto sem a peça equipada (não soma): ' + f.c.set.map(function (g) { return g.join(' ou '); }).join(' + '), on: false });
     });
   });
   function itemsFor(sl) {

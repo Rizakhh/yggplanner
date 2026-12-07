@@ -4,6 +4,20 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.5', d: '2026-12-07', t: 'Mascotes de MVP reformulados e dados do jogo atualizados',
+    g: [
+      ['Mascotes', [
+        'Os 15 mascotes de MVP reformulados na atualização de 04/12 estão com os efeitos novos na Lealdade Alta: Rei Poring, Orc Lord, Eddga, Osiris, Dracula, Doppelganger, Stormy Knight, Lady Tanee, Boitata, Gorynych, Hatii, Ktullanux, Egnigem Cenia, Detardeurus e Drake.',
+        'Novo mascote: Antonio (evento de Natal), com HP e SP máx. +10% e dano contra todas as raças +5%.',
+        'Efeitos de conjunto dos mascotes agora contam só com a peça equipada: o Eddga dá HP máx. +35% só com a Carta Eddga; o Antonio mostra o conjunto com os Gorros Felinos.'
+      ]],
+      ['Dados do jogo', [
+        'Descrições e efeitos de itens e cartas conferidos com o cliente atual do jogo (textos novos, posição das cartas e acessórios que só equipam de um lado).',
+        'Habilidades, árvores de habilidades, Bênçãos de Freya, Influência de Marabô e Árvore do Caos conferidas: sem mudanças em relação ao jogo.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.4', d: '2026-12-06', t: 'Reset e troca de classe nos steps; comparador de níveis no guia',
     g: [
       ['Reset e troca de classe', [
