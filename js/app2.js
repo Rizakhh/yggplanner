@@ -2068,9 +2068,10 @@
     });
     return h('span', { class: 'wornl', 'aria-hidden': 'true' }, out);
   }
-  // ---------- comando do jogo: @itemopcao <item> <raridade 1-4> <linha>:<valor> ... ----------
+  // ---------- comando do jogo: @item3 <item> <refino> <raridade 1-6> <tier 1-4> [linha x4] [carta x4] ----------
+  // Ex.: @item3 1201 10 6 4 atq:5 critico:8 - - 4001 0 0 0 · linha vazia = "-", carta vazia = 0.
+  // Item completo: refino, linhas, cartas, gemas e encantamento de batina (sempre no 2º encaixe de carta).
   // Nomes curtos das linhas: PDF "Criar item com as linhas que você escolher" (Evento de Tutores, nov/2026).
-  // O comando cria um item novo (sem refino, cartas ou encantamentos), só no servidor de testes; o chat aceita um comando por mensagem.
   var OPT_FIX = { atk: 'atq', matk: 'atqm', hit: 'precisao', def: 'def', mdef: 'defm', hp: 'hp', aspd: 'aspdfixa', aspdPct: 'aspd', critPct: 'critico', critDmg: 'danocrit',
     castVar: 'conjuracao', afterCast: 'posconj', dmgMelee: 'perto', dmgRanged: 'distancia', dmgMagic: 'magico', ignDefAll: 'ignoradef', ignMdefAll: 'ignoramdef' };
   var OPT_ATTR = { str: 'for', agi: 'agi', vit: 'vit', int: 'int', dex: 'des', luk: 'sor' };
@@ -2107,19 +2108,24 @@
       if (L.d) warn.push(nm + ': linha dimensional sai como linha comum');
       parts.push(id + ':' + L.v);
     });
-    // o evento vai até Épico: 5 ou 6 viram Épico, e Épico tem no máximo 3 linhas
-    var cr = Math.min(rar + 1, 4);
-    if (rar > 3) warn.push(Y.bonus.rarities[rar].n + ' sai como Épico (teto do evento)');
-    if (parts.length > 3) warn.push('Épico aceita 3 linhas: o comando recusa com ' + parts.length + '. Tire ' + (parts.length - 3) + ' linha(s) no planner.');
-    if (e.tier > 4) warn.push('valores de tier acima do T4 podem passar da faixa do comando');
+    if (parts.length > 4) { warn.push('o comando aceita 4 linhas: ficam de fora ' + parts.slice(4).join(', ')); parts = parts.slice(0, 4); }
+    while (parts.length < 4) parts.push('-');
+    if (e.tier > 4) warn.push('tier ' + e.tier + ' sai como T4 (teto do comando)');
     if (it.cl && !it.cf) warn.push('item só encontrado no cliente do jogo, pode não existir no servidor');
-    var extra = [];
-    if (e.ref) extra.push('refino +' + e.ref);
-    if ((e.cards || []).some(Boolean) || (e.gem || []).some(Boolean)) extra.push('cartas/gemas');
-    if (E.canEnch(it) && (e.ench || []).some(Boolean)) extra.push('encantamentos');
-    if (it.jl && SHD_SLOTS.indexOf(sl) >= 0) extra.push('linhas do item');
-    if (extra.length) warn.push('não vem pelo comando: ' + extra.join(', '));
-    return { sl: sl, it: it, cmd: ['@itemopcao', it.id, cr].concat(parts).join(' '), warn: warn };
+    if (it.jl && SHD_SLOTS.indexOf(sl) >= 0) warn.push('não vem pelo comando: linhas do item');
+    // encaixes: cartas, depois gemas; encantamento de batina sempre no 2º encaixe
+    var cs = (e.cards || []).slice(0, Math.max(it.sl || 0, 0)).map(function (c) { return c || 0; });
+    while (cs.length && !cs[cs.length - 1]) cs.pop();  // as cartas ficam no encaixe em que estão; gemas vêm logo depois
+    cs = cs.concat((e.gem || []).filter(Boolean));
+    var en = E.canEnch(it) ? (e.ench || []).filter(Boolean) : [];
+    if (en.length) {
+      while (cs.length < 1) cs.push(0);
+      if (!cs[1]) cs[1] = en[0]; else cs.splice(1, 0, en[0]);
+      if (en.length > 1) warn.push('só 1 encantamento cabe no comando (2º encaixe)');
+    }
+    if (cs.length > 4) { warn.push('mais de 4 cartas/gemas/encantamentos: ficam de fora ' + cs.slice(4).map(function (c) { return (Y.itemById[c] || { n: c }).n; }).join(', ')); cs = cs.slice(0, 4); }
+    while (cs.length < 4) cs.push(0);
+    return { sl: sl, it: it, cmd: ['@item3', it.id, e.ref || 0, rar + 1, Math.min(4, Math.max(1, e.tier || 1))].concat(parts, cs).join(' '), warn: warn };
   }
   function copyPlain(t, ok) {
     function fb() { var ta = h('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok && ok(); } catch (x) { toast('Não foi possível copiar'); } ta.remove(); }
@@ -2128,7 +2134,7 @@
   function openGameCmds(slots) {
     var shd = slots === SHD_SLOTS, list = (shd ? SHD_SLOTS : CMD_SLOTS).map(gameCmd).filter(Boolean), pos = 0, rows = [];
     var c = h('div', null, [h('h3', null, ['Comandos do jogo']),
-      h('div', { class: 'tip' }, ['Cada comando cria um item novo (só no servidor de testes do evento) com a raridade e os bônus aleatórios do planner, até Épico. O chat aceita um comando por mensagem: use Copiar próximo, cole no jogo, envie e volte para o próximo. Para conferir as faixas no jogo: @linhas <ID do item>.'])]);
+      h('div', { class: 'tip' }, ['Cada comando cria o item completo como no planner: refino, raridade, tier, linhas, cartas, gemas e encantamento de batina. O chat aceita um comando por mensagem: use Copiar próximo, cole no jogo, envie e volte para o próximo. Para conferir as faixas no jogo: @linhas <ID do item>.'])]);
     if (!list.length) { c.appendChild(h('div', { class: 'mut' }, [shd ? 'Nenhum equipamento sombrio equipado.' : 'Nenhum equipamento comum equipado.'])); c.appendChild(h('div', { class: 'row' }, [h('button', { on: { click: closeModal } }, ['Fechar'])])); openModal(c); return; }
     var nx = h('button', { class: 'pri' });
     function mark(i) { rows[i].classList.add('done'); }
@@ -2183,9 +2189,9 @@
     t.appendChild(win);
     t.appendChild(eqHelp());
     if (eqMode === 'base' || eqMode === 'shadow') {
-      var gb = h('button', { title: 'Gera um comando @itemopcao por equipamento para criar os itens no jogo' }, ['Comandos do jogo']);
+      var gb = h('button', { title: 'Gera um comando @item3 por equipamento para criar os itens no jogo' }, ['Comandos do jogo']);
       gb.addEventListener('click', function () { openGameCmds(eqMode === 'shadow' ? SHD_SLOTS : CMD_SLOTS); });
-      t.appendChild(h('div', { class: 'row gcbar' }, [gb, h('small', { class: 'mut' }, ['Cria os itens no jogo com @itemopcao (raridade e bônus aleatórios).'])]));
+      t.appendChild(h('div', { class: 'row gcbar' }, [gb, h('small', { class: 'mut' }, ['Cria os itens completos no jogo com @item3 (refino, raridade, tier, linhas, cartas, gemas e encantamento).'])]));
     }
     var ed = slotEditor(selSlot); ed.id = 'slotEd'; t.appendChild(ed);
     if (eqMode === 'base') t.appendChild(goalsCard());
@@ -2398,7 +2404,7 @@
     c.appendChild(h('div', { class: 'row' }, [
       h('button', { class: 'pri', on: { click: function () { pickerModal(itemsFor(sl), 'Escolher ' + slotName(sl), function (x) { if (!x) return; b.eq[sl] = E.newEq(x.id); if (sl === 'weapon' && x.th) delete b.eq.shield; refresh(true); }, { icon: true, cli: E.EXTRA_SLOT[sl] ? true : undefined, cmp: sl }); } } }, [it ? 'Trocar item' : 'Escolher item']),
       it ? h('button', { on: { click: function () { delete b.eq[sl]; refresh(true); } } }, ['Remover']) : null,
-      it && cmdSlot(sl) ? h('button', { title: 'Copia o comando @itemopcao deste item', on: { click: function () { var o = gameCmd(sl); if (o) copyPlain(o.cmd, function () { toast('Copiado: ' + o.cmd + (o.warn.length ? ' · ' + o.warn.join('; ') : '')); }); } } }, ['Copiar comando']) : null,
+      it && cmdSlot(sl) ? h('button', { title: 'Copia o comando @item3 deste item', on: { click: function () { var o = gameCmd(sl); if (o) copyPlain(o.cmd, function () { toast('Copiado: ' + o.cmd + (o.warn.length ? ' · ' + o.warn.join('; ') : '')); }); } } }, ['Copiar comando']) : null,
       it ? h('span', { class: 'eqi lg' }, [itemIcon(it.id)]) : null, it ? h('b', null, [it.n]) : null, it ? idTag(it) : null, it ? cliTag(it) : null]));
     if (!it) return c;
     // descrição

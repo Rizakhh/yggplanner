@@ -4,6 +4,25 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.6', d: '2026-12-12', t: 'Comando @item3 e rebalanceamento de 08/12 e 11/12',
+    g: [
+      ['Comandos do jogo', [
+        'O comando @itemopcao foi trocado pelo @item3, que copia o item completo: refino, raridade, tier, até 4 linhas e os 4 encaixes (cartas, gemas e o encantamento de batina, sempre no 2º encaixe).'
+      ]],
+      ['Classes', [
+        'Ascensão Ying e Yang atualizadas pelo jogo para Lorde, Sumo Sacerdote, Arquimago, Mestre-Ferreiro, Atirador de Elite, Algoz, Paladino, Professor, Desordeiro, Menestrel, Cigana, Taekwon, Mestre Taekwon, Espiritualista, Justiceiro e Ninja.',
+        'Descrições e fórmulas das habilidades atualizadas (Luz da Criação, Tempestade de Flechas, Adoramus, Esporo Explosivo, Explosão Solar, Proteção de Platina, Furor e outras).'
+      ]],
+      ['Equipamentos', [
+        'Rebalanceados: Adaga Negra, Martelo de Rossi (3 slots), Erde, Cajado Mental, Viola, Adaga Ninja, Shuriken do Caçador de Casadas, Arenque, Caranguejo Malangdo, Katar do Algoz, Estaca de Ymir, Crepúsculo do Deserto e Botas Veteranas.',
+        'Armas: só 2 cartas iguais dão efeito, somando as duas mãos; a 3ª fica encaixada sem bônus.'
+      ]],
+      ['Mascotes', [
+        'Flor do Luar e Thanatos passam a ativar com qualquer ataque físico; Antonio com o texto novo do Feiticeiro e do conjunto com Gorro Felino.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.5', d: '2026-12-07', t: 'Mascotes de MVP reformulados e dados do jogo atualizados',
     g: [
       ['Mascotes', [

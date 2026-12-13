@@ -147,6 +147,7 @@
     if (c.rx) return slotRef(b, c.rx) >= c.r ? 1 : 0;
     if (c.every) {
       var n = c.every, ref = ctx.ref;
+      if (c.from) ref = ref >= c.from ? ref - c.from + 1 : 0; // "a cada refino a partir do +4": conta do +4 em diante
       if (c.cap) ref = Math.min(ref, c.cap);
       return Math.floor(ref / n);
     }
@@ -257,6 +258,7 @@
       // gemas não contam para combos de cartas
       enchOf(it, e).forEach(function (cid) { names[norm(Y.itemById[cid].n)] = 1; });
     });
+    var wcards = {};
     var base = { atk: 0, def: 0, mdef: 0, matk: 0, wAtk: 0, wMatk: 0, wlv: 1, wtype: 'Fist', refAtk: 0, refOver: 0, twoH: 0 };
     eqs.forEach(function (o) {
       var e = o.e, it = o.it, ref = e.ref || 0;
@@ -277,8 +279,14 @@
       } else { base.ammoAtk = it.a || 0; }
       applyFx(B, it.fx, ctx, notes, it.n);
       // cartas e gemas
-      eqCards(o.sl, e).concat(enchOf(it, e)).forEach(function (cid) {
+      var wc = cardSlot(o.sl, e) === 'weapon';
+      eqCards(o.sl, e).concat(enchOf(it, e)).forEach(function (cid, ci, arr) {
         if (!cid) return; var c = Y.itemById[cid]; if (!c) return;
+        // armas (as duas mãos somadas): só 2 cartas iguais dão efeito (atualização de 08/12/2026)
+        if (wc && c.c === 'k' && ci < eqCards(o.sl, e).length) {
+          wcards[cid] = (wcards[cid] || 0) + 1;
+          if (wcards[cid] > 2) { notes.push({ src: c.n, t: 'Só 2 cartas iguais nas armas dão efeito: esta fica sem bônus.', c: null, on: false }); return; }
+        }
         applyFx(B, c.fx, ctx, notes, c.n);
       });
       eqGems(o.sl, e).forEach(function (cid) { var c = cid && Y.itemById[cid]; if (c) applyFx(B, gemFx(c), ctx, notes, c.n); });
