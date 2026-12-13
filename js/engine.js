@@ -127,6 +127,8 @@
     // grau do próprio equipamento / da arma (pré-condições; combinam com as demais)
     if (c.grade && (ctx.grade || 0) < c.grade) return 0;
     if (c.gradeW && (((b.eq && b.eq.weapon) || {}).grade || 0) < c.gradeW) return 0;
+    // "Se usada por <classe>:" combinado com refino (ex.: Bíblia da Promessa 2)
+    if (c.job && (c.every || c.r != null) && !condMult({ job: c.job }, ctx)) return 0;
     var bySum = c.sset != null || c.everySet || c.everySum || c.sum === 'conjunto';
     if (c.set) {
       if (!c.set.length) return 0; // conjunto sem peças conhecidas: não conta

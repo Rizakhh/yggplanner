@@ -8,6 +8,15 @@ window.YGG = window.YGG || {};
 
   // ---------- itens (atualização do YggIdle de 25/11/2026) ----------
   var P = {
+    // Bíblia da Promessa (Volume 2) (11/12/2026): bônus por refino só para Sumo Sacerdote
+    2162: { fx: [{ c: null, t: 'Poder de cura +5%.' }, { c: null, t: 'Concede [Poder de Odin] nv. 2 enquanto equipado.' },
+      { c: { every: 2, job: 'Sumo Sacerdote' }, s: { hpPct: 1 } }, { c: { every: 3, job: 'Sumo Sacerdote' }, s: { def: 5, mdef: 5 } },
+      { c: { every: 4, job: 'Sumo Sacerdote' }, t: 'Dano físico e mágico recebido -2% (Sumo Sacerdote).' },
+      { c: { r: 7, proc: 'Ao sofrer ataques físicos' }, t: '5% de chance de autoconjurar [Curar] nv. 4 ou no nível aprendido, se for maior.' },
+      { c: { r: 9 }, s: { aspdPct: 10 } }, { c: { r: 11 }, s: { atk: 25, matk: 25 } },
+      { c: { r: 13, proc: 'Ao realizar ataques físicos ou mágicos' }, t: '7% de chance de ativar o efeito de [Kyrie Eleison] nv. 10 por 10 segundos.' },
+      { c: { r: 15 }, s: { dmgMelee: 10, 'dmgEle:Sagrado:Magic': 10 } },
+      { c: { r: 15, set: [['Martelo de Rossi']] }, t: 'Se usada por Sumo Sacerdote com [Martelo de Rossi] equipado: concede [Pancada Corporal] nv. 4, sem exigir esferas espirituais.' }] },
     // ---------- atualização do YggIdle de 08/12 e 11/12/2026 (rebalanceamento): efeitos pela descrição do cliente ----------
     // Erde
     16000: { fx: [{"c": null, "s": {"skill:Terror Ácido": 20, "skill:Fogo Grego": 20}}, {"c": null, "s": {"sp": 50}}, {"c": null, "s": {"healPct": 10}}, {"c": {"r": 4}, "s": {"atk": 10}}, {"c": {"r": 7}, "s": {"dmgRanged": 15}}, {"c": {"r": 9}, "t": "[Terror Ácido] acerta 3 golpes, cada um com o dano inteiro."}, {"c": {"r": 11}, "t": "[Terror Ácido] acerta 4 golpes, cada um com o dano inteiro."}, {"c": {"r": 11}, "t": "[Terror Ácido] atinge uma área de 5x5 em volta do alvo."}, {"c": {"r": 13}, "s": {"skill:Terror Ácido": 30, "skill:Fogo Grego": 30}}, {"c": {"r": 15}, "s": {"dmgRanged": 10}}, {"c": {"r": 15}, "s": {"skill:Terror Ácido": 10, "skill:Fogo Grego": 10}}] },
