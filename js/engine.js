@@ -29,6 +29,10 @@
   // índices
   Y.itemById = {};
   Y.items.forEach(function (it) { Y.itemById[it.id] = it; });
+  // gema de cada carta (data/gems.js): builds antigas guardavam a carta no encaixe de gema
+  Y.gemOfCard = {};
+  (Y.gems || []).forEach(function (g) { if (g.card && !Y.gemOfCard[g.card]) Y.gemOfCard[g.card] = g.id; });
+  function gemId(cid) { var c = cid && Y.itemById[cid]; return c && c.c === 'k' && Y.gemOfCard[cid] ? Y.gemOfCard[cid] : cid; }
   Y.monById = {};
   Y.monsters.forEach(function (m) { Y.monById[m.id] = m; });
 
@@ -207,10 +211,12 @@
   // carta/gema só vale no tipo de slot de origem (carta de armadura só na armadura etc.).
   // gi: undefined = encaixe de carta; 0 = gema normal; 1 = gema de miniboss/MVP.
   function cardFits(sl, cid, gi) {
-    var c = typeof cid === 'object' ? cid : Y.itemById[cid];
-    if (!c || c.c !== 'k' || !CARD_TYPE[sl] || c.s !== CARD_TYPE[sl]) return false;
+    var c = typeof cid === 'object' ? cid : Y.itemById[gi === undefined ? cid : gemId(cid)];
+    if (!c || (c.c !== 'k' && c.c !== 'g') || !CARD_TYPE[sl] || c.s !== CARD_TYPE[sl]) return false;
+    if (c.c === 'g' && c.card && !c.only) { var cc = Y.itemById[c.card]; if (cc && cc.only && cc.only !== sl) return false; }
     if (c.only && c.only !== sl) return false; // ex.: Carta Geodoliant só no Acessório Direito
-    if (gi === undefined) return true;
+    if (gi === undefined) return c.c === 'k';
+    if (c.c !== 'g') return false;
     if (!GEM_SLOTS[sl]) return false;
     return gi === 0 ? !c.k : !!c.k;
   }
@@ -243,8 +249,16 @@
   function cardSlot(sl, e) { return sl === 'shield' && e && isLeftWeapon(sl, e.id) ? 'weapon' : sl; }
   function eqCards(sl, e) { var cs = cardSlot(sl, e); return (e.cards || []).filter(function (cid) { return cardFits(cs, cid); }); }
   // gema de carta: mantém os efeitos da carta, mas perde os de conjunto (combo com outro item ou carta)
-  function gemFx(c) { return c && c.fx ? c.fx.filter(function (f) { return !(f.c && f.c.set); }) : []; }
-  function eqGems(sl, e) { var cs = cardSlot(sl, e); return (e.gem || []).filter(function (cid, gi) { return cardFits(cs, cid, gi); }); }
+  function gemFx(c) {
+    if (!c) return [];
+    var own = function (x) { return (x && x.fx || []).filter(function (f) { return !(f.c && f.c.set); }); };
+    var nn = function (L) { return L.filter(function (f) { return f.s; }).length; };
+    var fx = own(c), cc = c.c === 'g' && c.card && Y.itemById[c.card];
+    // a leitura da gema ficou com menos bônus numéricos que a carta (corrigida à mão): usa os da carta
+    if (cc && nn(own(cc)) > nn(fx)) fx = own(cc);
+    return fx;
+  }
+  function eqGems(sl, e) { var cs = cardSlot(sl, e); return (e.gem || []).map(function (cid, gi) { return cardFits(cs, cid, gi) ? gemId(cid) : 0; }).filter(Boolean); }
   function enchOf(it, e) { return canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : []; }
   function gather(b) {
     var B = {}, notes = [], names = {}, parts = [], refs = {};
@@ -439,7 +453,7 @@
     ST: ST, TR: TR, SLOTS: SLOTS, SLOT_NAMES: SLOT_NAMES, SLOT_TYPE: SLOT_TYPE, CARD_TYPE: CARD_TYPE, GEM_SLOTS: GEM_SLOTS, SIZEFIX: SIZEFIX, RANGED: RANGED,
     newBuild: newBuild, newEq: newEq, compute: compute, gather: gather, statPointsTotal: statPointsTotal, isHigh: isHigh, EXPANDED: EXPANDED, statCost: statCost, statCostMax: statCostMax, statSpent: statSpent, STAT_MAX: STAT_MAX, STAT_EST: STAT_EST,
     SHADOW: SHADOW, VISUAL: VISUAL, EXTRA_SLOT: EXTRA_SLOT, jlRarity: jlRarity,
-    lineRange: lineRange, resolveKey: resolveKey, BT: BT, norm: norm, hooks: HOOKS, condMult: condMult, gemFx: gemFx, canEnch: canEnch, cardFits: cardFits, itemFits: itemFits,
+    lineRange: lineRange, resolveKey: resolveKey, BT: BT, norm: norm, hooks: HOOKS, condMult: condMult, gemFx: gemFx, gemId: gemId, eqGems: eqGems, canEnch: canEnch, cardFits: cardFits, itemFits: itemFits,
     dualRule: dualRule, leftOk: leftOk, isLeftWeapon: isLeftWeapon, cardSlot: cardSlot
   };
 })();

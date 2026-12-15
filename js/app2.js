@@ -1993,7 +1993,7 @@
     blocks.push(fxBlock(it.n, fxList(it.fx, ctx), 'base', used));
     var cs = E.cardSlot(sl, e);
     var cards = (e.cards || []).filter(function (cid) { return cid && E.cardFits(cs, cid); }),
-      gems = (e.gem || []).map(function (cid, gi) { return cid && E.cardFits(cs, cid, gi) ? cid : 0; }).filter(Boolean),
+      gems = (e.gem || []).map(function (cid, gi) { return cid && E.cardFits(cs, cid, gi) ? E.gemId(cid) : 0; }).filter(Boolean),
       ench = E.canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : [];
     cards.concat(gems, ench).forEach(function (cid, i) {
       var c = Y.itemById[cid]; if (!c) return;
@@ -2116,7 +2116,7 @@
     // encaixes: cartas, depois gemas; encantamento de batina sempre no 2º encaixe
     var cs = (e.cards || []).slice(0, Math.max(it.sl || 0, 0)).map(function (c) { return c || 0; });
     while (cs.length && !cs[cs.length - 1]) cs.pop();  // as cartas ficam no encaixe em que estão; gemas vêm logo depois
-    cs = cs.concat((e.gem || []).filter(Boolean));
+    cs = cs.concat(E.eqGems(sl, e)); // id da gema do jogo (builds antigas com a carta no encaixe são convertidas)
     var en = E.canEnch(it) ? (e.ench || []).filter(Boolean) : [];
     if (en.length) {
       while (cs.length < 1) cs.push(0);
@@ -2471,7 +2471,7 @@
       e.gem = e.gem || [0, 0];
       [0, 1].forEach(function (gi) {
         c.appendChild(h('div', { class: 'row' }, [h('span', { class: 'mut' }, [gi ? 'Gema (miniboss/MVP)' : 'Gema (normal)']),
-          h('button', { on: { click: function () { pickerModal(cardsFor(E.cardSlot(sl, e), true, gi), 'Gema ' + (gi ? 'de miniboss/MVP' : 'normal'), function (x) { e.gem[gi] = x ? x.id : 0; refresh(true); }, { clear: true, usable: false }); } } }, [e.gem[gi] ? h('span', { class: 'mcell' }, [itemIcon(e.gem[gi]), itemLabel(e.gem[gi])]) : 'Escolher gema'])]));
+          h('button', { on: { click: function () { pickerModal(cardsFor(E.cardSlot(sl, e), true, gi), 'Gema ' + (gi ? 'de miniboss/MVP' : 'normal'), function (x) { e.gem[gi] = x ? x.id : 0; refresh(true); }, { clear: true, usable: false }); } } }, [e.gem[gi] ? h('span', { class: 'mcell' }, [itemIcon(E.gemId(e.gem[gi])), itemLabel(E.gemId(e.gem[gi]))]) : 'Escolher gema'])]));
       });
     }
     if (E.canEnch(it)) {
