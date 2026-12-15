@@ -4,6 +4,25 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.7', d: '2026-12-15', t: 'Steps em etapas, nome do step e gemas do jogo',
+    g: [
+      ['Steps', [
+        'A janela do step agora vai em etapas: Nome, Nível e classe, Mapa, Atributos, Habilidades, Equipamentos e Instrução e revisão, com Voltar/Próximo e atalho para qualquer etapa.',
+        'O step pode ter um nome (ex.: “Começo em Prontera”), que aparece na barra de steps, no guia e nos seletores. Duplo clique no step ativo da barra ou no título dele no guia renomeia.',
+        'Na etapa Equipamentos, “Montar na aba Equipamentos” guarda a janela; o botão “↩ Continuar o Step” na barra volta para onde você parou.',
+        'Na etapa Atributos, Shift + clique muda 10 pontos de uma vez.'
+      ]],
+      ['Gemas', [
+        'Os encaixes de gema usam as Gemas do jogo (719), com os efeitos da própria gema, no lugar da carta. O comando @item3 sai com o número da gema.',
+        'Builds antigas com a carta no encaixe de gema são convertidas sozinhas.'
+      ]],
+      ['Dados', [
+        'Bíblia da Promessa (Volume 2) com os bônus de 11/12 (os de refino só para Sumo Sacerdote).',
+        'Atualização de 13/12: Ascensão do Ninja, Turbilhão de Pétalas e Adaga Ninja.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.6', d: '2026-12-12', t: 'Comando @item3 e rebalanceamento de 08/12 e 11/12',
     g: [
       ['Comandos do jogo', [

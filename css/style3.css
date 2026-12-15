@@ -761,3 +761,16 @@ table.meval tr.hard td{color:#e9a0a0}
 .ck .sico{width:22px;height:22px}.ck b{color:var(--ok)}
 .ck.new{background:rgba(120,160,230,.12);border-color:rgba(120,160,230,.4)}.ck.new b{color:#a9c4f5}
 .ck.neg{background:rgba(230,100,100,.1);border-color:rgba(230,100,100,.4)}.ck.neg b{color:var(--bad)}.ck.neg span{text-decoration:line-through;opacity:.8}
+/* janela do step em etapas */
+.wzsteps{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}
+.wzsteps button{opacity:.75}.wzsteps button b{display:inline-block;min-width:16px;border-radius:50%;background:#0003;text-align:center}
+.wzsteps button.on{opacity:1;border-color:#c9a94a;color:#f0d98a}.wzsteps button.done{opacity:.95}.wzsteps button.done b{background:#74b85a55}
+.wzbody{min-height:170px}
+.wzlbl{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-weight:600}
+.wzname{width:100%;max-width:420px;font-size:1.05em;padding:6px 8px}
+.wzeqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 10px;margin:8px 0}
+.wzeq{display:flex;align-items:center;gap:6px;min-height:26px}.wzeq small{width:96px;opacity:.7}.wzeq.none{opacity:.5}
+.wzfoot{margin-top:10px;gap:6px}
+.stnm{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.stren{width:140px;padding:2px 4px}
+@media (max-width:700px){.wzsteps button{font-size:.8em;padding:3px 6px}.wzfoot{flex-wrap:wrap}}
