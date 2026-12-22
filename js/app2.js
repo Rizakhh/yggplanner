@@ -3567,6 +3567,23 @@
   var CX = Y.caosX || null, CXM = (CX && CX.mec) || {};
   if (CX) {
     CA.asc = CX.asc; CA.ia = CX.ia;
+    // O cliente v114 ainda traz os valores antigos do Justiceiro Yang.
+    // Notas oficiais de 18/12: https://yggidle.online/atualizacoes/patch-notes-18-12-1-7
+    if (+CX.versao === 114) {
+      var gunYang114 = CA.asc.find(function (a) { return a.k === 'GUNSLINGER'; });
+      if (gunYang114) {
+        var tiers114 = gunYang114.l.yang;
+        tiers114[0].m.forEach(function (m) {
+          if (m.mecanica === 21 && m.arma === 'rifleInverno' && m.skill === 89) m.porMil = 500;
+        });
+        tiers114[2].m.forEach(function (m) {
+          if (m.mecanica === 49 && m.arma === 'rifleInverno') { m.porMil = 500; m.pct = 50; }
+        });
+        tiers114[3].e.forEach(function (e) { if (e[0] === 71) e[1] = 85; });
+      }
+      var rifle114 = CA.ia && CA.ia.JUST_RIFLE_ENLOUQUECEDOR;
+      if (rifle114) rifle114.t = '+15% de dano mágico';
+    }
     Object.keys(CXM).forEach(function (id) { CA.mec[id] = [(CA.mec[id] || [])[0] || '', CXM[id].t, CXM[id].tCEI || '']; });
   }
   var ELN = { ELE_NEUTRAL: 'Neutro', ELE_WATER: 'Água', ELE_EARTH: 'Terra', ELE_FIRE: 'Fogo', ELE_WIND: 'Vento', ELE_POISON: 'Veneno', ELE_HOLY: 'Sagrado', ELE_DARK: 'Sombrio', ELE_GHOST: 'Fantasma', ELE_UNDEAD: 'Maldito' };
@@ -3614,7 +3631,8 @@
     var t = m.comprimento != null && m.armaItem == null && X.tFL ? X.tFL : m.comprimento != null && X.tF ? X.tF
       : m.elemento != null && m.item != null && X.tCEI ? X.tCEI : m.elemento != null && X.tCE ? X.tCE
       : m.requer == null ? X.t : X.tCR || X.t + ((CX && CX.req) || ', só durante o efeito de {requer}');
-    return fill(t, V).replace(/\s+/g, ' ').replace(/\s+([,.:;])/g, '$1').trim();
+    var label = fill(t, V).replace(/\s+/g, ' ').replace(/\s+([,.:;])/g, '$1').trim();
+    return m.mecanica === 49 && m.arma === 'rifleInverno' ? label + ' (transformação e Marcs não entram no DPS simulado)' : label;
   }
   // mecânicas da Ascensão que o motor soma (as demais ficam só como texto)
   var IA_FX = {
@@ -3625,7 +3643,10 @@
       if (bb.eq.weapon.ref >= 11) { add(B, 'skill:Combo Esmagador', -30); add(B, 'skill:Garra de Tigre', 30); }
     },
     JUST_RIFLE_FOGO: function (bb, B, add) { add(B, 'dmgAtkEle:Água:Magic', 10); },
-    JUST_RIFLE_ENLOUQUECEDOR: function (bb, B, add) { add(B, 'dmgMagic', 10); },
+    JUST_RIFLE_ENLOUQUECEDOR: function (bb, B, add, ia) {
+      var v = /([0-9]+(?:[.,][0-9]+)?)\s*%/.exec(ia.t || '');
+      if (v) add(B, 'dmgMagic', +v[1].replace(',', '.'));
+    },
     JUST_COBRA_FAIXA: function (bb, B, add) { add(B, 'areaSk:Ferir Alvo', 21); add(B, 'skill:Ferir Alvo', 30); add(B, 'ferirSplashPct', 85); },
     JUST_COBRA_LINHA: function (bb, B, add) { add(B, 'dmgRanged', 10); if (B.ferirSplashPct) add(B, 'ferirSplashPct', 15); },
     JUST_COBRA_CONJURACAO: function (bb, B, add) { add(B, 'castVar', -15); add(B, 'skill:Ferir Alvo', 50); },
@@ -3660,7 +3681,7 @@
     if (m.arma === 'rifleInverno' && (!bb.eq.weapon || bb.eq.weapon.id !== 1280623)) return;
     var AC_MEC = { 9: 1, 12: 1, 17: 1, 21: 1, 54: 1 };
     if (AC_MEC[m.mecanica]) { // autoconjurações da Ascensão: entram no dano esperado e na simulação
-      var src = 'Ascensão ' + ROMAN[slot], ch = (m.porMil || 0) / 1000, o = { src: src, melee: m.arma === 'corpoACorpo', ranged: m.arma === 'distancia' || m.arma === 'arco', self: m.alvo === 'si' };
+      var src = 'Ascensão ' + ROMAN[slot], ch = (m.porMil || 0) / 1000, o = { src: src, melee: m.arma === 'corpoACorpo', ranged: m.arma === 'distancia' || m.arma === 'arco' || m.arma === 'rifleInverno', self: m.alvo === 'si' };
       if (m.mecanica === 21) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'basic' }));
       else if (m.mecanica === 54) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'any' }));
       else if (m.mecanica === 9 || m.mecanica === 12) { var og = acSid(m.origem); if (og) acPush(bb, B, m.skill, m.nivel, ch, Object.assign(o, { on: 'skill', org: [og], perHit: m.mecanica === 9 })); }
@@ -3670,7 +3691,7 @@
       }
     } else if (m.mecanica === 16) { // ITEM_ALTERADO: só vale com o item equipado
       var IA = CA.ia && CA.ia[m.chave];
-      if (IA && IA_FX[m.chave] && Object.keys(bb.eq || {}).some(function (sl) { return bb.eq[sl] && IA.i.indexOf(bb.eq[sl].id) >= 0; })) IA_FX[m.chave](bb, B, add);
+      if (IA && IA_FX[m.chave] && Object.keys(bb.eq || {}).some(function (sl) { return bb.eq[sl] && IA.i.indexOf(bb.eq[sl].id) >= 0; })) IA_FX[m.chave](bb, B, add, IA);
     }
   }
   // ----- autoconjurações (Ascensão, equipamentos e cartas): habilidade de dano lançada sozinha com uma chance -----
