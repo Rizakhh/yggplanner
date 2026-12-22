@@ -2434,7 +2434,7 @@
         h('li', null, ['Passe o mouse num item para ver os efeitos que estão contando (verde) e os que não estão.']),
         h('li', null, ['Na lista de itens, passe o mouse (ou toque em ⇄) para comparar os atributos com o item equipado.']),
         h('li', null, ['Em cada bônus aleatório, a prioridade marca o que é ideal naquela peça ou o que deve somar em várias peças para uma meta da build.']),
-        h('li', null, ['Linhas em roxo não saem originalmente no equipamento: só combinando ou usando pedra dimensional.'])])]);
+        h('li', null, ['Bônus em vermelho não saem no drop desta peça. Abra o aviso da linha para entender a restrição.'])])]);
     if (UI.eqHelp !== 0) d.open = true;
     d.addEventListener('toggle', function () { if (!d.open) { UI.eqHelp = 0; uiSave(); } });
     return d;
@@ -2718,7 +2718,18 @@
   // pool do item no jogo: alguns bônus só saem em certas peças (ex.: Pós-conjuração só no elmo do meio, armadura e acessório)
   function slotGrp(sl) { return sl === 'accL' || sl === 'accR' ? 'acc' : sl; }
   function inPool(tid, sl) { var t = E.BT[tid]; return !t || !t.slots || t.slots.indexOf(slotGrp(sl)) >= 0; }
-  var OFFPOOL = 'Esta linha não sai originalmente neste equipamento: só é possível obtê-la combinando ou usando pedra dimensional. O planner calcula o bônus, mas o "Copiar comando" vai falhar dentro do jogo com esta linha.';
+  function offPoolText(t) {
+    if (t.id === 'afterCast') return 'Não sai no drop desta peça. No drop e no Reroll Dimensional, a pós-conjuração está limitada a elmo do meio, armadura e acessório. No Planner, o bônus serve apenas para simular.';
+    return 'Não sai no drop desta peça. Confira se há um método de transferência, Reroll ou Encantador Dimensional aplicável; a Pedra Dimensional não garante que a peça aceite este bônus.';
+  }
+  function bonusSourceTip(t, i) {
+    var id = 'bonus-source-' + i;
+    var tip = h('span', {class:'offnote', id:id, role:'tooltip'}, [offPoolText(t)]);
+    var button = h('button', {type:'button', class:'offsource-btn', 'aria-describedby':id, 'aria-expanded':'false',
+      on:{ click:function () { var on = this.getAttribute('aria-expanded') === 'true'; this.setAttribute('aria-expanded', String(!on)); },
+        keydown:function (ev) { if (ev.key === 'Escape') { this.setAttribute('aria-expanded','false'); this.blur(); } } }}, ['Fora do drop ⓘ']);
+    return h('div', {class:'offsource'}, [button, tip]);
+  }
   function typesForSlot(sl) { return Y.bonus.types; }
   function paramOpts(t) {
     if (t.param === 'nb') return [['Normal', 'Normal'], ['Chefe', 'Chefe']];
@@ -2734,15 +2745,14 @@
     ['p', 'm', 'n'].forEach(function (f) {
       var og = h('optgroup', { label: Y.bonus.families[f] });
       typesForSlot(sl).filter(function (x) { return x.f === f && E.lineRange(x.id, e.rar, e.tier); }).forEach(function (x) {
-        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? '' : OFFPOOL }, [x.n + (ok ? '' : ' ◆ só combinando ou com pedra dimensional')]));
+        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? null : offPoolText(x) }, [(x.id === 'afterCast' ? x.n.split(' (')[0] : x.n) + (ok ? '' : ' (fora do drop)')]));
       });
       ts.appendChild(og);
     });
     var off = t && !inPool(L.t, sl);
-    if (off) { ts.classList.add('offpool'); ts.title = OFFPOOL; }
+    if (off) { ts.classList.add('offpool'); ts.title = offPoolText(t); ts.setAttribute('aria-describedby', 'bonus-source-' + i); }
     var row = h('div', { class: 'line' + (off ? ' offline' : '') }, [ts]);
-    if (off) row.title = OFFPOOL;
-    var offNote = off ? h('div', { class: 'offnote' }, ['◆ Esta linha não sai originalmente neste equipamento: só é possível obtê-la combinando ou usando pedra dimensional.']) : null;
+    var offNote = off ? bonusSourceTip(t, i) : null;
     var po = t ? paramOpts(t) : null;
     if (po) { var ps = h('select', { on: { change: function (ev) { L.p = ev.target.value; refresh(false); } } }); po.forEach(function (o) { ps.appendChild(h('option', { value: o[0], selected: o[0] === L.p }, [o[1]])); }); row.appendChild(ps); } else row.appendChild(h('span'));
     if (t) {

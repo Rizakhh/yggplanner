@@ -553,12 +553,15 @@ img.mmapbig{width:100%;border-radius:10px;border:1px solid var(--line)}
 .capx{color:#e0a43a;font-weight:600;font-size:.92em;cursor:help;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:2px}
 .coffnote{font-size:12px;line-height:1.4;padding:6px 10px;margin:2px 0 6px;border-radius:8px;background:rgba(226,91,79,.08);border:1px solid rgba(226,91,79,.35);color:var(--muted);cursor:help}
 /* opção fora da pool do item */
-select.offpool{border-color:#b98cf0;color:#cfb0ff;background:rgba(185,140,240,.12)}
-option.offpool{color:#b98cf0}
-select.offpool option{color:var(--cream)}
-select.offpool option.offpool{color:#b98cf0}
-.line.offline{cursor:help;border-left:3px solid #b98cf0;padding-left:6px;background:rgba(185,140,240,.07);border-radius:6px}
-.offnote{margin:-2px 0 6px;padding:4px 9px;border-radius:6px;font-size:12px;color:#d7c2ff;background:rgba(185,140,240,.1);border:1px solid rgba(185,140,240,.35)}
+select.offpool{border-color:#f77878;color:#ff8d8d;background:rgba(222,65,65,.12)}
+option.offpool,select.offpool option.offpool{color:#ff8d8d}
+select.offpool option:not(.offpool){color:var(--cream)}
+.line.offline{border-left:3px solid #f77878;padding-left:6px;background:rgba(222,65,65,.07);border-radius:6px}
+.offsource{margin:0 0 5px;padding-left:9px}
+.offsource-btn{border:0;background:none;color:#ff8d8d;font-size:12px;font-weight:650;padding:3px 0;text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.offsource .offnote{display:none;margin:3px 0 0;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.45;color:#ffd4d4;background:rgba(222,65,65,.12);border:1px solid rgba(247,120,120,.5)}
+.offsource-btn[aria-expanded="true"] + .offnote,.offsource-btn:focus-visible + .offnote{display:block}
+@media(hover:hover){.offsource:hover .offnote{display:block}}
 /* Pets */
 .petp{padding:10px 4px 4px}
 .petcur{margin-bottom:10px}
