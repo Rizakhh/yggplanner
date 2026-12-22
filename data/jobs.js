@@ -174,8 +174,8 @@ window.YGG = window.YGG || {};
   P('powerswing', 'Golpe Poderoso (Power Swing)', 10, lin(300, 100), { ae: 'NC_POWERSWING', bl: 1, ad: { str: 0.5, dex: 0.5 }, sp: [18, 2], d: 0.75 });
   P('triangleshot', 'Tiro Triplo (Triangle Shot)', 10, lin(0, 230), { ae: 'SC_TRIANGLESHOT', r: 'r', h: 3, bl: 1, ad: { agi: 3 }, w: ['Bow'], sp: [20, 2], d: 0.6, cd: 0.5 });
   P('rainstorm', 'Chuva Severa (Severe Rainstorm)', 5, lin(0, 100), { ae: 'WM_SEVERE_RAINSTORM', r: 'r', a: 25, h: 11, ph: 1, bl: 1, ad: { dex: 1 / 300, agi: 1 / 200 }, w: ['Bow', 'Musical', 'Whip'], sp: [70, 10], c: [1, 0.5], fc: 0.5, cd: 2 });
-  // 4ª classe / Ninja (cliente): Huuma Ranka = (150% x Nv + FOR + 100% x Arremessar Huuma 5) x Nv Base/100; Bakuretsu pela fórmula do cliente (Perícia com Shuriken 10)
-  P('huumaranka', 'Pétalas de Huuma (Huuma Ranka)', 10, lin(500, 150), { ae: 'KO_HUUMARANKA', r: 'r', a: 25, h: 5, bl: 1, ad: { str: 1 }, w: ['Huuma'], sp: [20, 2], c: [1.5, 0], d: 0.5, cd: 2 });
+// Turbilhão: fórmula, divisão dos golpes e tempos conforme o cliente v114.
+P('huumaranka', 'Turbilhão de Pétalas (Huuma Ranka)', 10, lin(0, 150), { ae: 'KO_HUUMARANKA', r: 'r', a: 49, h: 5, bl: 1, ad: { str: 1 }, huumaScale: 1, w: ['Huuma'], sp: [20, 2], c: [1, 0], fc: 0.5, d: 0.5, cd: 2 });
   P('bakuretsu', 'Kunai Explosiva (Bakuretsu Kunai)', 5, lin(0, 0), { ae: 'KO_BAKURETSU', bk: 1, r: 'r', a: 25, bl: 1, sp: [4, 1], c: [0.6, 0.4], d: 1, cd: 2 });
   // Cliente (dez/2026). Axe Tornado: (200% + 180% x Nv + VIT x 2) x (1 + (FOR+VIT)/250) x Nv Base/100, 6 golpes.
   // Mega Sonic Blow: 800% + 150% x Nv + 5% x Nv x Físico Autodidata (assumido 10); +50% se o alvo tiver menos de 50% de HP não entra.

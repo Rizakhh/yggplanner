@@ -110,6 +110,7 @@
     if (s.tc) { var hs = Math.floor(Math.min(200000, R.hp || 0) * (10 + 6 * lv) / 100) + Math.floor(Math.min(10000, R.sp || 0) * (5 + lv) / 100); r = ((o && o.tcCombo) || R.B.tigerAlwaysCombo) ? hs / 2 * 4 / 3 : hs / 4; }
     if (s.si) r += s.si * (R.int || 0);
     if (s.ad) r += Object.keys(s.ad).reduce(function (a, k) { return a + s.ad[k] * (R[k] || 0); }, 0); // soma fixa em %: atributo x fator
+    if (s.huumaScale) r += 100 * (R.huumaLv || 0);
     if (s.strl) r += s.strl * lv * (R.str || 0);
     if (s.sp2 && /Spear/.test(R.wtype || '')) r *= 2;
     if (s.sf) r *= 1 + Object.keys(s.sf).reduce(function (a, k) { return a + s.sf[k] * (R[k] || 0); }, 0);

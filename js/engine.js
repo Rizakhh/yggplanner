@@ -372,6 +372,7 @@
     var cl = Y.classById[b.cls] || Y.classes[0];
     var lv = b.lv;
     R.lv = lv; R.cls = cl;
+    R.huumaLv = Math.max(0, Math.min(5, Math.floor(+((b.tree || {}).NJ_HUUMA) || 0)));
     var allS = B.allStats || 0, allT = B.allTraits || 0;
     ST.forEach(function (k) { R[k] = (b.stats[k] || 1) + (B[k] || 0) + allS; R['b_' + k] = b.stats[k]; });
     var tOn = b.opt.traits;
