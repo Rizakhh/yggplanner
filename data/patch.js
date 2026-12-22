@@ -3,6 +3,19 @@ window.YGG = window.YGG || {};
    Fica num arquivo próprio para não se perder quando items.js / citems.js / caos.js forem gerados de novo.
    Cada entrada substitui só os campos indicados do item (null apaga o campo). */
 (function (Y) {
+  // 19/12/2026: https://yggidle.online/atualizacoes/patch-notes-19-12
+  // Ambos mantêm o ATQM; a redução agora é em segundos, não em porcentagem.
+  var fenrir = [4556, 1281471];
+  (Y.items || []).forEach(function (it) {
+    if (fenrir.indexOf(it.id) === -1) return;
+    it.fx = [
+      { c: null, s: { matk: 50 } },
+      { c: null, s: { castFixSec: -1 } },
+      { c: { every: 1 }, s: { matk: 5 } }
+    ];
+    if (it.f) it.f = it.f.replace(/(Tempo de conjura\u00e7\u00e3o fixo\s*)-70\s*%/gi, '$1-1 segundo');
+  });
+
   var FIS = 'Ao realizar ataques físicos, básicos ou de habilidade';
   function proc(t) { return { c: { proc: FIS }, t: t }; }
 
