@@ -71,10 +71,10 @@ window.YGG = window.YGG || {};
   M('holylight', 'Luz Divina (Holy Light)', 1, lin(125, 0), { e: 'Sagrado', sp: [15, 0], c: [2, 0] });
   M('turn', 'Expulsar Mortos-vivos (Turn Undead)', 10, lin(100, 0), { e: 'Sagrado', sp: [40, 0], c: [1, 0], tu: 1 });
   M('magnus', 'Magnus Exorcismus', 10, lin(100, 0), { h: 2, a: 9, e: 'Sagrado', sp: [40, 0], c: [4, 0], d: 4, hl: 'lv' });
-  // YggIdle: Judex vai até o Nv 5 (1.320% a 3.000% de ATQM, área 5x5, 42 SP no Nv 5)
-  M('judex', 'Judex', 5, lin(900, 420), { a: 25, e: 'Sagrado', sp: [30, 0], spl: [20, 23, 26, 29, 42], c: [2, 0] });
+  // Cliente v114: dano total de Judex dividido visualmente em três números.
+  M('judex', 'Judex', 5, lin(900, 320), { ae: 'AB_JUDEX', a: 25, displayHits: 3, bl: 1, e: 'Sagrado', spl: [23, 29, 34, 38, 42], c: [2, 0], fc: 0.5, d: 0.5 });
   // Adoramus: só por item/Ascensão; SP do YggIdle 8 a 35
-  M('adoramus', 'Adoramus', 10, lin(300, 250), { h: 1, a: 49, e: 'Sagrado', sp: [5, 3], c: [1.5, 0], d: 2 });
+  M('adoramus', 'Adoramus', 10, lin(200, 165), { ae: 'AB_ADORAMUS', h: 10, a: 49, aLv: [49,49,49,49,49,49,121,121,121,121], bl: 1, e: 'Sagrado', sp: [5, 3], c: [1.5, 0], d: 2 });
   P('fingeroff', 'Ataque Rápido do Dedo (Finger Offensive)', 5, lin(150, 50), { ae: 'MO_FINGEROFFENSIVE', h: 5, r: 'r', sp: [10, 0], w: ['Fist', 'Knuckle'] });
   P('investigate', 'Investigar (Investigate)', 5, lin(100, 100), { e: '', sp: [10, 0], w: ['Fist', 'Knuckle'], di: 1 });
   P('tigerfist', 'Punho de Tigre (Tiger Knuckle)', 5, lin(100, 100), { h: 2, w: ['Fist', 'Knuckle'], sp: [15, 0] });
@@ -115,8 +115,9 @@ window.YGG = window.YGG || {};
   P('fullblast', 'Rajada de Tiros (Full Blast)', 10, lin(400, 100), { h: 4, a: 3, r: 'r', sp: [28, 0], w: ['Gatling'] });
   P('desperado', 'Desperado', 10, lin(100, 50), { h: 10, a: 9, r: 'r', sp: [30, 0], w: ['Revolver'], d: 2 });
   P('crowdfire', 'Fogo de Barragem (Crowd Fire)', 10, lin(300, 50), { h: 2, a: 5, r: 'r', sp: [20, 0], w: ['Shotgun'] });
-  P('spread', 'Tiro Espalhado (Spread Attack)', 10, lin(200, 50), { a: 5, r: 'r', sp: [20, 0], w: ['Shotgun'] });
+  P('spread', 'Disparo Espalhado (Spread Attack)', 10, lin(600, 30), { ae: 'GS_SPREADATTACK', a: 60, sf: { dex: 0.004, agi: 0.004 }, d: 0.8, r: 'r', sp: [20, 0], w: ['Shotgun','Grenade'] });
   P('tracking', 'Rastreamento (Tracking)', 10, lin(300, 100), { r: 'r', sp: [20, 0], c: [2, 0], w: ['Rifle'], cr: 1 });
+  P('feriralvo', 'Ferir Alvo (Wounding Shot)', 5, lin(1250, 125), { ae: 'GS_PIERCINGSHOT', wm: { Rifle: [1750,1937,2125,2312,2500] }, w: ['Revolver','Rifle'], r: 'r', di: 1, sp: [10,1], c: [1.2,0], fc: 0.3, d: 0, cd: 0.5 });
   P('grenade', 'Granada Explosiva (Hell\'s Plant)', 5, lin(300, 100), { a: 9, r: 'r', sp: [30, 0], w: ['Grenade'], e: 'Neutro' });
   B('madness', 'Concentração (Increase Accuracy)', 10, function (l) { return { hit: 20 + l * 3, agi: l }; });
   // ---- Ninja
@@ -153,8 +154,8 @@ window.YGG = window.YGG || {};
   M('waterball', "Esfera d'Água (Water Ball)", 5, lin(100, 30), { ae: 'WZ_WATERBALL', hl: 'wball', e: 'Água', sp: [15, 5], c: [1, 1], d: 0.5 });
   P('crossimp', 'Lâminas Retalhadoras (Cross Impact)', 5, lin(1400, 150), { ae: 'GC_CROSSIMPACT', h: 7, bl: 1, w: ['Katar'], sp: [25, 0], d: 1, cd: 1, cr: 1 });
   P('fatalmenace', 'Ofensiva Fatal (Fatal Menace)', 10, lin(0, 120), { ae: 'SC_FATALMENACE', a: 9, bl: 1, sp: [19, 1], d: 0.5 });
-  P('sporeexp', 'Esporo Explosivo (Spore Explosion)', 10, lin(400, 200), { ae: 'GN_SPORE_EXPLOSION', a: 9, bl: 1, r: 'r', e: 'Neutro', sp: [55, 5], c: [1.5, 0], fc: 0.5, d: 1, cd: 0.5 });
-  P('dtail', 'Lançar Míssil (Dragon Tail)', 10, lin(500, 200), { ae: 'RL_D_TAIL', a: 9, r: 'r', w: ['Grenade'], sp: [50, 5], c: [1, 0], fc: 0.5, d: 1, cd: 2 });
+  P('sporeexp', 'Esporo Explosivo (Spore Explosion)', 10, lin(400, 200), { ae: 'GN_SPORE_EXPLOSION', a: 9, aLv: [9,9,9,9,9,9,25,25,25,25], bl: 1, r: 'r', e: 'Neutro', sp: [44, 4], c: [1.5, 0], fc: 0.5, d: 1, cd: 0.35 });
+  P('dtail', 'Lançar Míssil (Dragon Tail)', 10, lin(500, 200), { ae: 'RL_D_TAIL', a: 9, aLv: [9,25,25,25,25,49,49,49,49,81], bl: 1, r: 'r', w: ['Grenade'], sp: [50, 5], c: [1, 0.2], fc: 0, d: 0.8, cd: 3.5 });
   P('jumpkick', 'Chute Aéreo (Flying Side Kick)', 7, lin(30, 10), { ae: 'TK_JUMPKICK', r: 'm', sp: [80, -10], d: 0.5 });
   P('tomahawk', 'Arremessar Tomahawk (Throw Tomahawk)', 1, lin(100, 0), { ae: 'ITM_TOMAHAWK', r: 'r', e: 'Vento', sp: [0, 0] });
   P('darkillu', 'Passo Sombrio (Dark Illusion)', 5, lin(100, 0), { ae: 'GC_DARKILLUSION', r: 'r', sp: [10, 0], d: 1, cd: 1 });
@@ -184,8 +185,9 @@ window.YGG = window.YGG || {};
   M('groundgrav', 'Zona Gravitacional (Ground Gravitation)', 10, lin(7000, 4740), { ae: 'HN_GROUND_GRAVITATION', a: 25, h: 11, bl: 1, e: 'Neutro', sp: [90, 3], d: 1 });
 
   // Garra de Tigre: % = (HP máx x (10+2Nv)% + SP máx x (5+Nv)%) / 4 x Nv de Base / 100 (combo: / 2 x 4/3) + dano fixo Nv x 240 (combo x 500) + Nv do alvo x 40.
-  // Fonte: iRO Wiki "Tiger Cannon" e rAthena battle.cpp. O YggIdle reduziu a parte de HP/SP (valor não divulgado): o número é uma estimativa máxima.
-  P('tigercannon', 'Garra de Tigre (Tiger Cannon)', 10, lin(0, 0), { ae: 'SR_TIGERCANNON', tc: 1, bl: 1, w: ['Knuckle'], sp: [25, 5], c: [1.1, 0], d: 1, cd: 3, a: 9 });
+  // Cliente v114 confirma parcela HP/SP e tempo; a combinação continua estimada.
+  P('tigercannon', 'Garra de Tigre (Tiger Cannon)', 10, lin(0, 0), { ae: 'SR_TIGERCANNON', tc: 1, bl: 1, w: ['Knuckle'], sp: [25, 5], c: [0.5, 0.05], d: 0.5, cd: 3, a: 25, aLv: [25,25,25,25,25,49,49,49,49,49] });
+  B('flashcombo', 'Combo Rápido (Flash Combo)', 5, function(l) { return { atk: 20 + l * 20 }; }, { ae: 'SR_FLASHCOMBO' });
 
   // ---- YggIdle: % e golpes conferidos com as descrições do jogo (nov/2026).
   // ph: 1 = m é % por golpe (o dano total é m x golpes); sem ph, m é o total dividido entre os golpes.
@@ -216,8 +218,7 @@ window.YGG = window.YGG || {};
   fix('sharp', { m: lin(900, 60), max: 10, sf: { dex: 0.002 } });          // 960% a 1.500% x (1 + (DES / 2) / 250)
   fix('phantasmic', { m: lin(500, 0), e: 'Vento' });                       // 500% Vento
   fix('turn', { m: lin(0, 250), e: 'Neutro' });                            // 250% a 2.500%, Neutro contra monstros
-  fix('judex', { h: 3, ph: 1, bl: 1 });                                    // 1.320% a 3.000% por golpe x Nível de Base / 100, 3 golpes
-  fix('adoramus', { h: 10, ph: 1, bl: 1 });                                // 550% a 2.800% por golpe x Nível de Base / 100, 10 golpes
+  // Judex e Adoramus usam os coeficientes totais por uso do cliente v114.
   fix('fingeroff', { m: lin(600, 200), h: 1 });                            // 800% a 1.600%
   fix('chain', { m: lin(0, 200), max: 10, h: 1, a: 25, bl: 1 });           // 200% a 2.000% x Nível de Base / 100, área 5x5
   fix('exp', { m: lin(0, 100) });                                          // 100% a 500%
@@ -289,7 +290,7 @@ window.YGG = window.YGG || {};
     { id: 'rog', n: 'Arruaceiro', line: 'Gatuno', tier: 2, rj: 'Rogue', parent: 'thi', wp: ['Fist', 'Dagger', '1hSword', 'Bow'], items: ['Aprendiz', 'Ladrão', 'Vigarista'], sk: ['backstab', 'ds', 'shower'] },
     { id: 'sta', n: 'Desordeiro', line: 'Gatuno', tier: 3, rj: 'Stalker', parent: 'rog', wp: ['Fist', 'Dagger', '1hSword', 'Bow'], items: ['Aprendiz', 'Ladrão', 'Vigarista', 'Desordeiro'], sk: ['raid'] },
     // Outros
-    { id: 'gun', n: 'Justiceiro', line: 'Justiceiro', tier: 1, rj: 'Gunslinger', parent: 'nov', wp: ['Fist', 'Revolver', 'Rifle', 'Gatling', 'Shotgun', 'Grenade'], items: ['Aprendiz', 'Pistoleiro', 'Rebelião', 'Justiceiro'], sk: ['triple', 'fullblast', 'desperado', 'crowdfire', 'spread', 'tracking', 'grenade', 'madness'] },
+    { id: 'gun', n: 'Justiceiro', line: 'Justiceiro', tier: 1, rj: 'Gunslinger', parent: 'nov', wp: ['Fist', 'Revolver', 'Rifle', 'Gatling', 'Shotgun', 'Grenade'], items: ['Aprendiz', 'Pistoleiro', 'Rebelião', 'Justiceiro'], sk: ['triple', 'fullblast', 'desperado', 'crowdfire', 'spread', 'tracking', 'feriralvo', 'grenade', 'madness'] },
     { id: 'nin', n: 'Ninja', line: 'Ninja', tier: 1, rj: 'Ninja', parent: 'nov', wp: ['Fist', 'Dagger', 'Huuma'], items: ['Aprendiz', 'Ninja'], sk: ['kunai', 'katon', 'hyou', 'windblade', 'dragonfire', 'throwshuriken', 'huuma', 'ninjaclose', 'kamaitachi'] },
     { id: 'tae', n: 'Taekwon', line: 'Taekwon', tier: 1, rj: 'Taekwon', parent: 'nov', wp: ['Fist'], items: ['Aprendiz', 'Taekwon'], sk: ['tornado', 'dodge', 'heel', 'counter', 'jumpkick'] },
     { id: 'sg', n: 'Mestre Taekwon', line: 'Taekwon', tier: 2, rj: 'Star_Gladiator', parent: 'tae', wp: ['Fist'], items: ['Aprendiz', 'Taekwon', 'Mestre Taekwon'], sk: ['stargaze'] },

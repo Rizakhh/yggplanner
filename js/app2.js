@@ -2928,7 +2928,7 @@
       var lv = L[s.id];
       var st = D.skillDamage(R, b, s, lv, mon, b.sim), tm = D.timing(R, s, lv);
       var cyc = tm.cycle + tm.cd;
-      return { s: s, lv: lv, dps: st.perCast * Math.min(s.a || 1, n) / Math.max(0.2, cyc), spps: D.costOf(s, lv) / Math.max(0.2, cyc) };
+      return { s: s, lv: lv, dps: st.perCast * Math.min(D.areaOf(R, s, lv), n) / Math.max(0.2, cyc), spps: D.costOf(s, lv, R) / Math.max(0.2, cyc) };
     }).sort(function (a, c) { return c.dps - a.dps; });
     var rot = [], spBudget = (R.sp / 60) + (b.sim.spRegen || 0);
     sc.forEach(function (x) { if (rot.length < 4) rot.push({ id: x.s.id, lv: x.lv }); });
@@ -3157,8 +3157,9 @@
     Object.keys(S3.d).forEach(function (a) {
       var x = S3.d[a];
       if (!Y.sk2[a]) Y.sk2[a] = { i: x.i, n: x.n, en: x.en, t: '', sp: (x.sp || []).map(String), nt: [] };
-      if (!Y.gsk[a] && x.g) Y.gsk[a] = { d: x.g };
-      if (!Y.skd[a]) Y.skd[a] = { n: x.n, i: x.i, t: x.t, d: x.d, c: x.c, l: x.l, yo: 1 };
+      var fresh = /^(AB_JUDEX|AB_ADORAMUS|SR_TIGERCANNON|SR_FLASHCOMBO|GS_PIERCINGSHOT|GS_SPREADATTACK|GN_SPORE_EXPLOSION|RL_D_TAIL)$/.test(a);
+      if ((!Y.gsk[a] || fresh) && x.g) Y.gsk[a] = Object.assign({}, Y.gsk[a], { d: x.g, sp: x.sp || (Y.gsk[a] || {}).sp });
+      if (!Y.skd[a] || fresh) Y.skd[a] = Object.assign({}, Y.skd[a], { n: x.n, i: x.i, t: x.t, d: x.d, c: x.c, l: x.l, yo: 1 });
     });
   })();
   var SKD = Y.skd || {}, SKN = {}, SKI = {};
@@ -3191,7 +3192,9 @@
       b.opt.traits = b.opt.zone2 === 'sombrio' || b.opt.zone2 === 'inferno'; b.opt.zone = b.opt.traits;
       refresh(true); } } });
     Object.keys(D.ZONES).forEach(function (k) { s.appendChild(h('option', { value: k, selected: k === b.opt.zone2 }, [D.ZONES[k].n])); });
-    return h('label', { class: 'inl zsel' }, ['Local ', s]);
+    var depth = b.opt.zone2 === 'sombrio' ? h('select', {title:'Profundidade do Sombrio para bônus condicionais de equipamento', on:{change:function(e){ b.opt.sombrioDepth = +e.target.value; refresh(true); }}},
+      [[0,'Prof. não informada'],[1,'Prof. 1'],[2,'Prof. 2'],[3,'Prof. 3'],[4,'Prof. 4+']].map(function(o){ return h('option', {value:o[0], selected:(b.opt.sombrioDepth || 0) === o[0]},[o[1]]); })) : '';
+    return h('label', { class: 'inl zsel' }, ['Local ', s, depth]);
   }
 
   // ----- habilidades concedidas por itens, Ascensão, consumíveis ou à mão -----
@@ -3285,7 +3288,7 @@
   function cleanUnit(v) { return String(v).replace(/ sec\b/g, ' s').replace(/ cells?\b/g, ' células'); }
   // Valores do YggIdle que substituem a tabela original (bRO/Divine Pride), conforme yggidle.com.br/classes
   var SKO = {
-    AB_JUDEX: { d: [[/3x3/g, '5x5']], c: ['ATQM', 'SP'], l: [['1.320%', '23'], ['1.740%', '29'], ['2.160%', '34'], ['2.580%', '38'], ['3.000%', '42']], rg: '11 células' },
+    AB_JUDEX: { d: [[/3x3/g, '5x5']], ct: '0,5 s fixa + 2 s variável', dl: '0,5 s', c: ['ATQM', 'SP'], l: [['1.220%', '23'], ['1.540%', '29'], ['1.860%', '34'], ['2.180%', '38'], ['2.500%', '42']], rg: '11 células' },
     AB_ADORAMUS: { col: { SP: ['8', '11', '14', '17', '20', '23', '26', '29', '32', '35'] }, sp: '8 ~ 35' },
     LG_CANNONSPEAR: { c: ['ATQ', 'Área', 'SP'], l: [['140% + FOR', '3x3', '7'], ['280% + FOR', '3x3', '8'], ['420% + FOR', '5x5', '10'], ['560% + FOR', '5x5', '11'], ['700% + FOR', '5x5', '12']], sp: '7 ~ 12', cd: '-', rg: '6 células', dl: '0,6 s' },
     LK_SPIRALPIERCE: { col: { SP: ['9', '11', '12', '14', '15'] }, sp: '9 ~ 15', dl: '0,6 s' },
@@ -3321,13 +3324,14 @@
     if (dd.rg) ficha.push(['Alcance', cleanUnit(dd.rg)]);
     if (ss && ss.k !== 'b') {
       var lvS = Math.min(ss.max, L);
-      ficha.push(['Fórmula (Nv ' + lvS + ')', fmt(D.ratioFull(R, ss, lvS)) + '% do ' + (ss.k === 'm' ? 'ATQM' : 'ATQ') + (ss.ph || ss.hl ? ' por golpe × ' + D.hitsOf(ss, lvS, R) + ' golpe(s)' : ' · ' + D.hitsOf(ss, lvS, R) + ' golpe(s)') + (ss.e ? ' · ' + ss.e : '') + (ss.a > 1 ? ' · área' : '')]);
+      ficha.push(['Fórmula (Nv ' + lvS + ')', fmt(D.ratioFull(R, ss, lvS)) + '% do ' + (ss.k === 'm' ? 'ATQM' : 'ATQ') + (ss.ph || ss.hl ? ' por golpe × ' + D.hitsOf(ss, lvS, R) + ' golpe(s)' : ' · ' + D.hitsOf(ss, lvS, R) + ' golpe(s)') + (ss.e ? ' · ' + ss.e : '') + (D.areaOf(R, ss, lvS) > 1 ? ' · área' : '') + (ss.displayHits ? ' · exibido em ' + ss.displayHits + ' golpes' : '')]);
       if (R) { var tm = D.timing(R, ss, lvS); ficha.push(['Tempo de uso', fmt(tm.cast, 2) + ' s conj. · ciclo ' + fmt(tm.cycle, 2) + ' s' + (tm.cd ? ' · recarga ' + fmt(tm.cd, 1) + ' s' : '')]); }
     }
     if (ficha.length) kids.push(h('div', { class: 'tfic' }, ficha.map(function (f) { return h('span', null, [h('small', null, [f[0]]), h('b', null, [f[1]])]); })));
     var nts = d.nt || [];
     if (nts.length) kids.push(h('div', { class: 'tnote' }, [h('b', null, ['Como funciona no YggIdle'])].concat(nts.map(function (x) { return h('div', null, [x]); }))));
     var orig = nts.length && !dd.yo, gd = GSK[ae] && GSK[ae].d;
+    if (ae === 'AB_JUDEX') gd = 'Dano sagrado em área de 5x5, proporcional ao nível base. O dano de cada uso aparece dividido em três números. Conjuração: 0,5 s fixa e 2 s variável; pós-conjuração: 0,5 s.';
     if (gd) { kids.push(h('div', { class: 'tdesc' }, [h('small', { class: 'tsrc yo' }, ['Descrição oficial do YggIdle (cliente do jogo)'])].concat(gd.split('\n').map(function (x) { return h('div', null, [x]); })))); orig = !dd.yo; }
     else if (dd.d) kids.push(h('div', { class: 'tdesc' }, (orig ? [h('small', { class: 'tsrc' }, ['Descrição original (bRO)'])] : []).concat(dd.d.split('\n').map(function (x) { return h('div', null, [x]); }))));
     if (dd.c && dd.l && dd.l.length) {
@@ -3364,6 +3368,7 @@
     19: ['resMonster'], 20: ['resNormal'], 21: ['resBoss'], 22: ['def'], 23: ['resPhys'], 24: ['res', 1, null, 'caos'], 25: ['mdef'], 26: ['resMagic'], 27: ['mres', 1, null, 'caos'],
     28: ['resEle:Neutro'], 39: ['spCost', -1], 41: ['spPct'], 52: ['ignResCaos'], 53: ['resCaos'], 55: ['dmgCaos'], 56: ['penTree'], 57: ['flee'], 58: ['pflee'], 59: ['resEle:all'],
     60: ['dmgSize:all:Magic'], 61: ['castFixSec', -0.001], 62: ['dmgBoth'], 68: ['int'],
+    70: ['dmgSize:all:Phys'], 71: ['matk'], 72: ['dmgAtkEle:all:Phys'], 73: ['atk'],
     // só exibição (o motor não usa, mas o painel de estatísticas mostra)
     15: ['dmgExec'], 31: ['regenHp'], 32: ['potHeal'], 33: ['dropPct'], 34: ['drop:Normal'], 35: ['drop:Boss'], 36: ['zenyBag'], 37: ['zenyKill'], 38: ['moveSpd'], 40: ['regenSp'],
     43: ['resSt:Atordoamento'], 44: ['resSt:Congelamento e Petrificação'], 45: ['resSt:Veneno e Sangramento'], 46: ['resSt:Maldição'], 48: ['expPct'], 49: ['expBoss'], 50: ['expCaos'], 51: ['expCaosParty'], 54: ['resPack'],
@@ -3436,9 +3441,45 @@
   // mecânicas da Ascensão que o motor soma (as demais ficam só como texto)
   var IA_FX = {
     // Ying IV do Sumo Sacerdote: "ATQ +7% a mais" com o Martelo de Rossi (as chances de 20% para 35% são de procs, só texto)
-    ROSSI: function (bb, B, add) { add(B, 'atkPct', 7); }
+    ROSSI: function (bb, B, add) { add(B, 'atkPct', 7); },
+    COLERA_TIGRE: function (bb, B, add) {
+      if (bb.eq.weapon.ref >= 9) { add(B, 'skill:Combo Esmagador', -50); add(B, 'skill:Garra de Tigre', 30); }
+      if (bb.eq.weapon.ref >= 11) { add(B, 'skill:Combo Esmagador', -30); add(B, 'skill:Garra de Tigre', 30); }
+    },
+    JUST_RIFLE_FOGO: function (bb, B, add) { add(B, 'dmgAtkEle:Água:Magic', 10); },
+    JUST_RIFLE_ENLOUQUECEDOR: function (bb, B, add) { add(B, 'dmgMagic', 10); },
+    JUST_COBRA_FAIXA: function (bb, B, add) { add(B, 'areaSk:Ferir Alvo', 21); add(B, 'skill:Ferir Alvo', 30); add(B, 'ferirSplashPct', 85); },
+    JUST_COBRA_LINHA: function (bb, B, add) { add(B, 'dmgRanged', 10); if (B.ferirSplashPct) add(B, 'ferirSplashPct', 15); },
+    JUST_COBRA_CONJURACAO: function (bb, B, add) { add(B, 'castVar', -15); add(B, 'skill:Ferir Alvo', 50); },
+    JUST_ANACONDA_DISPARO: function (bb, B, add) { add(B, 'areaSetSk:Disparo Espalhado', 49); },
+    JUST_ANACONDA_SP: function (bb, B, add) { add(B, 'spSk:Disparo Espalhado', -25); },
+    JUST_ANACONDA_VELOCIDADE: function (bb, B, add) { add(B, 'afterCastSecSk:Disparo Espalhado', -0.4); add(B, 'skill:Disparo Espalhado', 30); },
+    JUST_PITON_MISSIL: function (bb, B, add) { add(B, 'spSk:Lançar Míssil', -50); },
+    JUST_PITON_DANO_MISSIL: function (bb, B, add) { add(B, 'skill:Lançar Míssil', 100); },
+    JUST_MAMBA_ESPALHAR: function (bb, B, add) { add(B, 'critDmg', 10); add(B, 'mambaSplash', 1); },
+    JUST_MAMBA_RAJADA: function (bb, B, add) { add(B, 'skill:Rajada Certeira', 75); },
+    JUST_MAMBA_CONCENTRAR: function (bb, B, add) { add(B, 'dmgRanged', 10); },
+    JUST_VIBORA_ANJO: function (bb, B, add) { add(B, 'skill:Descarregar Tambor', 25); }
   };
   function ascMec(bb, B, add, m, slot) {
+    var fresh = /^(hpr|cha|cre|gun)$/.test(bb.cls);
+    if (fresh && !m.requer) {
+      var sid = acSid(m.skill), sk = sid && Y.skills[sid];
+      var n = sk && sk.n.replace(/\s*\(.*\)\s*$/, '');
+      if (n && m.mecanica === 3) add(B, 'cooldownSk:' + n, m.ms / 1000);
+      if (n && m.mecanica === 4) add(B, 'skill:' + n, m.pct);
+      if (n && m.mecanica === 18) add(B, 'baseSkill:' + n, m.pontos);
+      if (n && m.mecanica === 19 && m.area) add(B, 'areaSk:' + n, m.area * m.area);
+      if (n && m.mecanica === 24) add(B, 'useEndowSk:' + n, 1);
+      if (n && m.mecanica === 26) {
+        add(B, 'castFixSetSk:' + n, (m.fixaMs || 0) / 1000);
+        add(B, 'castVarSetSk:' + n, (m.variavelMs || 0) / 1000);
+      }
+      if (bb.cls === 'cha' && m.mecanica === 37) add(B, 'tigerAlwaysCombo', 1);
+      if (bb.cls === 'cha' && m.mecanica === 83) add(B, 'noSizePen', 1);
+      if (bb.cls === 'hpr' && m.mecanica === 76) add(B, 'uninterrupt', 1);
+    }
+    if (m.arma === 'rifleInverno' && (!bb.eq.weapon || bb.eq.weapon.id !== 1280623)) return;
     var AC_MEC = { 9: 1, 12: 1, 17: 1, 21: 1, 54: 1 };
     if (AC_MEC[m.mecanica]) { // autoconjurações da Ascensão: entram no dano esperado e na simulação
       var src = 'Ascensão ' + ROMAN[slot], ch = (m.porMil || 0) / 1000, o = { src: src, melee: m.arma === 'corpoACorpo', ranged: m.arma === 'distancia' || m.arma === 'arco', self: m.alvo === 'si' };

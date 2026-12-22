@@ -128,6 +128,12 @@
     if (!c) return 1;
     var b = ctx.b;
     if (c.proc || c.unk) return 0;
+    if (c.zone2 && c.zone2.split('|').indexOf(b.opt.zone2) < 0) return 0;
+    if (c.lowDepthNoAsc) {
+      var dep = Number(b.opt.sombrioDepth || 0);
+      if (dep < 1 || dep > 3) return 0;
+      if (Y.caos && (Y.caos.nodes || []).some(function (n) { return n.t === 'ascensao' && !!(b.caos && b.caos.n && b.caos.n[n.i]); })) return 0;
+    }
     // grau do próprio equipamento / da arma (pré-condições; combinam com as demais)
     if (c.grade && (ctx.grade || 0) < c.grade) return 0;
     if (c.gradeW && (((b.eq && b.eq.weapon) || {}).grade || 0) < c.gradeW) return 0;
@@ -152,7 +158,7 @@
     if (c.sum) return sumRef(b, c.sum) >= c.r ? 1 : 0;
     if (c.rx) return slotRef(b, c.rx) >= c.r ? 1 : 0;
     if (c.every) {
-      var n = c.every, ref = ctx.ref;
+      var n = c.every, ref = c.everySlot ? slotRef(b, c.everySlot) : ctx.ref;
       if (c.from) ref = ref >= c.from ? ref - c.from + 1 : 0; // "a cada refino a partir do +4": conta do +4 em diante
       if (c.cap) ref = Math.min(ref, c.cap);
       return Math.floor(ref / n);
@@ -183,7 +189,7 @@
     return 1;
   }
 
-  function add(B, k, v) { B[k] = (B[k] || 0) + v; }
+  function add(B, k, v) { B[k] = k.indexOf('areaSk:') === 0 ? Math.max(B[k] || 0, v) : (B[k] || 0) + v; }
   var HOOKS = [];
 
   function applyFx(B, fxs, ctx, notes, src) {
@@ -274,7 +280,16 @@
       // gemas não contam para combos de cartas
       enchOf(it, e).forEach(function (cid) { names[norm(Y.itemById[cid].n)] = 1; });
     });
-    var wcards = {};
+    var wcards = {}, effectGroups = new Set();
+    function firstEffect(c) {
+      if (!c.noStack) return true;
+      if (effectGroups.has(c.noStack)) {
+        notes.push({ src: c.n, t: 'Este efeito não acumula com outra carta ou gema do mesmo grupo.', c: null, on: false });
+        return false;
+      }
+      effectGroups.add(c.noStack);
+      return true;
+    }
     var base = { atk: 0, def: 0, mdef: 0, matk: 0, wAtk: 0, wMatk: 0, wlv: 1, wtype: 'Fist', refAtk: 0, refOver: 0, twoH: 0 };
     eqs.forEach(function (o) {
       var e = o.e, it = o.it, ref = e.ref || 0;
@@ -303,9 +318,9 @@
           wcards[cid] = (wcards[cid] || 0) + 1;
           if (wcards[cid] > 2) { notes.push({ src: c.n, t: 'Só 2 cartas iguais nas armas dão efeito: esta fica sem bônus.', c: null, on: false }); return; }
         }
-        applyFx(B, c.fx, ctx, notes, c.n);
+        if (firstEffect(c)) applyFx(B, c.fx, ctx, notes, c.n);
       });
-      eqGems(o.sl, e).forEach(function (cid) { var c = cid && Y.itemById[cid]; if (c) applyFx(B, gemFx(c), ctx, notes, c.n); });
+      eqGems(o.sl, e).forEach(function (cid) { var c = cid && Y.itemById[cid]; if (c && firstEffect(c)) applyFx(B, gemFx(c), ctx, notes, c.n); });
       // bônus aleatórios próprios do item (ex.: Joia do Destino): a raridade sobe com o refino e cada raridade libera 1 linha
       if (it.jl) {
         var jr = jlRarity(it, ref);
@@ -361,7 +376,7 @@
     var main = R.ranged ? R.dex : R.str, other = R.ranged ? R.str : R.dex;
     R.batk = Math.floor((main * 10 + Math.floor(other * 10 / 5) + Math.floor(R.luk * 10 / 3) + Math.floor(lv * 10 / 4)) / 10) + 5 * R.pow;
     // ATQ da arma
-    R.wAtkBase = base.wAtk + (base.ammoAtk && wtype === 'Bow' ? base.ammoAtk : 0);
+    R.wAtkBase = Math.floor(base.wAtk * (1 + (B.weaponAtkPct || 0) / 100)) + (base.ammoAtk && wtype === 'Bow' ? base.ammoAtk : 0);
     R.refAtk = base.refAtk; R.refOver = base.refOver;
     R.equipAtk = (B.atk || 0);
     R.patk = Math.floor(R.pow / 3) + Math.floor(R.con / 5) + (B.patk || 0);

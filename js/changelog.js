@@ -4,6 +4,25 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.8', d: '2026-12-22', t: 'Rebalanceamento de dezembro e Labirinto da Neblina',
+    g: [
+      ['Dados do jogo', [
+        'Catálogo, descrições de habilidades, gemas e árvores regenerados a partir do cliente. A referência da Árvore do Caos passou da v92 para a v114.',
+        'Carta e Gema Fenrir: 1 segundo a menos de conjuração fixa, mantendo o ATQM.'
+      ]],
+      ['Classes e equipamentos', [
+        'Sumo Sacerdote: multiplicadores de Judex e Adoramus atualizados; tempo e SP de Judex alinhados ao cliente.',
+        'Mestre: parcela de HP/SP e conjuração de Garra de Tigre, Combo Rápido, Cólera do Dragão e dados da Ascensão.',
+        'Justiceiro e Criador: Ferir Alvo, Lançar Míssil, Disparo Espalhado, Esporo Explosivo e equipamentos atualizados. Efeitos condicionais do Sombrio pedem a profundidade no cenário.',
+        'O simulador não reproduz todos os estados temporários, posições em área ou efeitos aleatórios do jogo.'
+      ]],
+      ['Labirinto da Neblina', [
+        'Adicionadas Canção e Carta Naght Sieger; o efeito da Gema Naght Sieger não acumula com a carta.',
+        'Corrigidos ATQ e nível de arma de Tae Goo Lyeon e Terror Violeta, a descrição dos peitorais e a condição dos autocasts da Foice.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.7', d: '2026-12-15', t: 'Steps em etapas, nome do step e gemas do jogo',
     g: [
       ['Steps', [

@@ -5,7 +5,10 @@
   var Y = window.YGG, E = Y.E;
   var D = {};
 
-  function skillRatio(s, lv) { return s.m[0] + s.m[1] * lv; }
+  function skillRatio(s, lv, R) {
+    var w = s.wm && R && s.wm[R.wtype];
+    return w ? w[Math.max(0, Math.min(w.length - 1, lv - 1))] : s.m[0] + s.m[1] * lv;
+  }
   function hitsOf(s, lv, R, mon) {
     if (!s.hl) return s.h || 1;
     switch (s.hl) {
@@ -28,28 +31,35 @@
       default: return s.h || 1;
     }
   }
-  function costOf(s, lv) {
-    if (s.spl) return s.spl[Math.max(1, Math.min(s.spl.length, lv)) - 1];
-    return Math.max(1, Math.floor(s.sp[0] + s.sp[1] * lv));
+  function costOf(s, lv, R) {
+    var base = s.spl ? s.spl[Math.max(1, Math.min(s.spl.length, lv)) - 1] : s.sp[0] + s.sp[1] * lv;
+    return Math.max(1, Math.floor(base * Math.max(0, 1 + skillBonus(R, s, 'spSk:') / 100)));
   }
+  D.areaOf = function(R, s, lv) {
+    var n = skillBonus(R, s, 'areaSetSk:') || Math.max(s.aLv ? (s.aLv[lv - 1] || s.a || 1) : (s.a || 1), skillBonus(R, s, 'areaSk:'));
+    return n === 1 && R && R.B && R.B.mambaSplash ? 25 : n;
+  };
 
   // tempos de uma habilidade (segundos)
   D.timing = function (R, s, lv) {
     var B = R.B;
     var c = s.c ? (s.c[0] + s.c[1] * lv) : 0;
+    var cv = skillValue(R, s, 'castVarSetSk:');
+    if (cv != null) c = cv;
     var vc = c * R.castScale * Math.max(0, 1 + (B.castVar || 0) / 100);
     if (B.uninterrupt) vc = vc; // ininterrompível não altera o tempo
     // YggIdle: conjuração fixa de no máximo 0,5 s
     // bônus por habilidade ("Conjuração fixa de [X] -0,5 s / -50%", "Conjuração fixa e variável de [X] -N%")
     vc = vc * Math.max(0, 1 + skillBonus(R, s, 'castVarSk:') / 100);
     var fcPct = (B.castFix || 0) + (B.castFixPct || 0) + skillBonus(R, s, 'castFixSkPct:');
-    var fc = Math.min(0.5, Math.max(0, (s.fc || 0) * Math.max(0, 1 + fcPct / 100) + (B.castFixSec || 0) + skillBonus(R, s, 'castFixSk:')));
-    var acd = (s.d || 0) * Math.max(0, 1 + (B.afterCast || 0) / 100);
+    var cf = skillValue(R, s, 'castFixSetSk:');
+    var fc = Math.min(0.5, Math.max(0, (cf != null ? cf : (s.fc || 0)) * Math.max(0, 1 + fcPct / 100) + (B.castFixSec || 0) + skillBonus(R, s, 'castFixSk:')));
+    var acd = Math.max(0, (s.d || 0) * Math.max(0, 1 + (B.afterCast || 0) / 100) + skillBonus(R, s, 'afterCastSecSk:'));
     var am = R.amotion / 1000;
     var cast = vc + fc;
     var cycle = cast + Math.max(acd, am);
     if (s.k === 'p' && !s.c) cycle = Math.max(cycle, am * 1.0);
-    return { cast: cast, acd: acd, cycle: cycle, cd: s.cd || 0 };
+    return { cast: cast, acd: acd, cycle: cycle, cd: Math.max(0, (s.cd || 0) + skillBonus(R, s, 'cooldownSk:')) };
   };
 
   // dano de um golpe de ataque físico contra um monstro. Retorna função amostradora e estatísticas
@@ -73,35 +83,37 @@
     var ele = (B['dmgEle:' + mon.ele + ':' + K] || 0) + (B['dmgEle:' + mon.ele + ':Both'] || 0);
     var cls = isBoss ? ((B['dmgBoss:' + K] || 0) + (B['dmgBoss:Both'] || 0)) : ((B['dmgNormal:' + K] || 0) + (B['dmgNormal:Both'] || 0));
     var size = (B['dmgSize:' + mon.size + ':' + K] || 0) + (B['dmgSize:all:' + K] || 0) + (B['dmgSize:' + mon.size + ':Both'] || 0) + (B['dmgSize:all:Both'] || 0);
-    var atkele = (B['dmgAtkEle:' + atkEle + ':' + K] || 0) + (B['dmgAtkEle:' + atkEle + ':Both'] || 0);
+    var atkele = (B['dmgAtkEle:all:' + K] || 0) + (B['dmgAtkEle:' + atkEle + ':' + K] || 0) + (B['dmgAtkEle:' + atkEle + ':Both'] || 0);
     // categorias multiplicativas entre si, aditivas dentro de cada uma
     return (1 + gen / 100) * (1 + race / 100) * (1 + ele / 100) * (1 + cls / 100) * (1 + size / 100) * (1 + atkele / 100);
   };
 
   // bônus de equipamento "Dano de [habilidade] +X%" (chave skill:<nome>): pelo nome do simulador, da árvore ou do cliente
-  function skillBonus(R, s, pre) {
-    if (!s || !s.n || !R || !R.B) return 0;
+  function skillValue(R, s, pre) {
+    if (!s || !s.n || !R || !R.B) return null;
     pre = pre || 'skill:';
     var low = function (x) { return String(x || '').toLowerCase().trim(); };
     var nm = {}; nm[low(s.n.replace(/\s*\(.*\)\s*$/, ''))] = 1;
     if (s.ae) { if (Y.sk2 && Y.sk2[s.ae]) nm[low(Y.sk2[s.ae].n)] = 1; if (Y.skn && Y.skn[s.ae]) nm[low(Y.skn[s.ae])] = 1; }
-    var v = 0; Object.keys(R.B).forEach(function (k) { if (k.indexOf(pre) === 0 && nm[low(k.slice(pre.length))]) v += R.B[k] || 0; });
+    var v = null; Object.keys(R.B).forEach(function (k) { if (k.indexOf(pre) === 0 && nm[low(k.slice(pre.length))]) v = (v || 0) + (R.B[k] || 0); });
     return v;
   }
+  function skillBonus(R, s, pre) { return skillValue(R, s, pre) || 0; }
   D.skillBonus = skillBonus;
   // % final da habilidade: base + INT, × nível de base / 100 e × bônus "Dano de [habilidade]"
   function ratioFull(R, s, lv, o) {
-    var r = skillRatio(s, lv);
+    var r = skillRatio(s, lv, R);
     if (!R) return r;
-    // Garra de Tigre: % = (floor(HPmax x (10+2Nv)/100) + floor(SPmax x (5+Nv)/100)) / 4; após Ruína (combo) / 2 x 4/3. Fonte: iRO Wiki / rAthena.
+    // HP/SP e seus tetos vêm do cliente v114; multiplicadores de combo continuam estimados.
     if (s.fa) { var sc = 10, bb = 5; r = ((2 * Math.floor((R.agi || 0) / 2) + 2 * Math.floor((R.dex || 0) / 10) + 20 * bb + 6 * sc) * lv + 6 * sc) * (sc / 20 + lv + (R.lv || 100) / 50); }
     if (s.bk) r = 10 * (50 + (R.dex || 0) / 4) * lv * 0.4; // Estilhaço Explosivo: Perícia com Shuriken (10) x (50 + DES/4) x Nv x 0,4; o bônus por Nível de Classe não é modelado
-    if (s.tc) { var hs = Math.floor((R.hp || 0) * (10 + 2 * lv) / 100) + Math.floor((R.sp || 0) * (5 + lv) / 100); r = o && o.tcCombo ? hs / 2 * 4 / 3 : hs / 4; }
+    if (s.tc) { var hs = Math.floor(Math.min(200000, R.hp || 0) * (10 + 6 * lv) / 100) + Math.floor(Math.min(10000, R.sp || 0) * (5 + lv) / 100); r = ((o && o.tcCombo) || R.B.tigerAlwaysCombo) ? hs / 2 * 4 / 3 : hs / 4; }
     if (s.si) r += s.si * (R.int || 0);
     if (s.ad) r += Object.keys(s.ad).reduce(function (a, k) { return a + s.ad[k] * (R[k] || 0); }, 0); // soma fixa em %: atributo x fator
     if (s.strl) r += s.strl * lv * (R.str || 0);
     if (s.sp2 && /Spear/.test(R.wtype || '')) r *= 2;
     if (s.sf) r *= 1 + Object.keys(s.sf).reduce(function (a, k) { return a + s.sf[k] * (R[k] || 0); }, 0);
+    r += skillBonus(R, s, 'baseSkill:');
     if (s.bl) r *= (R.lv || 100) / 100;
     var bn = skillBonus(R, s); if (bn) r *= 1 + bn / 100;
     return r;
@@ -114,6 +126,12 @@
     o = o || {};
     var B = R.B, isBoss = mon.cls >= 1;
     var atkEle = s && s.e ? s.e : (o.weaponEle || 'Neutro');
+    if (s && s.id === 'dtail') {
+      var ammo = b && b.eq && b.eq.ammo && Y.itemById[b.eq.ammo.id];
+      var weapon = b && b.eq && b.eq.weapon;
+      atkEle = (weapon && weapon.id === 28243 && weapon.ref >= 13 && /^Fantasma/i.test(mon.ele || '')) ? 'Fantasma'
+        : (o.weaponEle && o.weaponEle !== 'Neutro' ? o.weaponEle : ((ammo && ammo.ele) || o.weaponEle || 'Neutro'));
+    } else if (s && skillBonus(R, s, 'useEndowSk:')) atkEle = o.weaponEle || 'Neutro';
     var tbl = mon.tbl || {};
     var eleMult = (tbl[atkEle] != null ? tbl[atkEle] : 100) / 100;
     var hits = s ? hitsOf(s, lv, R, mon) : 1;
@@ -149,7 +167,7 @@
         d *= (1 + R.patk / 100);
         if (crit) d *= D.critMult(R, b, o, s);
         // Garra de Tigre: dano fixo irredutível (Nv x 240, ou x 500 em combo) + nível do alvo x 40
-        if (s && s.tc) d += lv * (o.tcCombo ? 500 : 240) + (mon.lv || 0) * 40;
+        if (s && s.tc) d += lv * ((o.tcCombo || B.tigerAlwaysCombo) ? 500 : 240) + (mon.lv || 0) * 40;
         return Math.max(1, Math.floor(d));
       }
       res.min = calc(P.wmin, false); res.max = calc(P.wmax, false); res.avg = calc((P.wmin + P.wmax) / 2, false);
@@ -349,7 +367,7 @@
       for (var r = 0; r < rot.length; r++) {
         var ro = rot[r];
         if (ro.ready > t) continue;
-        var cost = costOf(ro.s, ro.lv) * (1 + (R.spCost || 0) / 100);
+        var cost = costOf(ro.s, ro.lv, R) * (1 + (R.spCost || 0) / 100);
         if (sp < cost) continue;
         if (ro.s.k === 'b') continue;
         if (ro.s.w && ro.s.w.indexOf(R.wtype) < 0) continue;
@@ -358,18 +376,21 @@
       }
       if (!act) act = { s: bs, lv: 1, st: basic, cost: 0, tm: { cast: 0, cycle: R.adelay / 1000, acd: 0, cd: 0 } };
       var dur = act.tm.cycle;
-      var targets = al.slice(0, Math.max(1, Math.min(act.s.a || 1, al.length)));
+      var area = D.areaOf(R, act.s, act.lv);
+      var targets = al.slice(0, Math.min(area, al.length));
       // reação em cadeia: cada inimigo atingido tem chance de espalhar o golpe em outra área igual (cada inimigo só uma vez)
       if (act.s.chain && targets.length < al.length) {
         var rest = al.slice(targets.length), fresh = targets.slice();
         while (rest.length && fresh.length) {
           var sp2 = 0; fresh.forEach(function () { if (rnd() < act.s.chain / 100) sp2++; });
-          fresh = rest.splice(0, sp2 * act.s.a); targets = targets.concat(fresh);
+          fresh = rest.splice(0, sp2 * area); targets = targets.concat(fresh);
         }
       }
       var tdt = 0;
-      targets.forEach(function (m) {
+      targets.forEach(function (m, i) {
         var d = doHit(act.st, act.s, act.lv, m);
+        if (i && act.s.id === 'feriralvo' && R.B.ferirSplashPct) d = Math.floor(d * R.B.ferirSplashPct / 100);
+        if (i && R.B.mambaSplash && !act.s.aLv && (act.s.a || 1) === 1 && !skillBonus(R, act.s, 'areaSk:')) d = Math.floor(d * 0.9);
         m.hp -= d; tdt += d; dmgDealt += d;
         if (m.hp <= 0 && m.alive) { m.alive = false; kills++; }
       });

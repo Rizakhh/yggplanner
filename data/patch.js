@@ -20,7 +20,46 @@ window.YGG = window.YGG || {};
   function proc(t) { return { c: { proc: FIS }, t: t }; }
 
   // ---------- itens (atualização do YggIdle de 25/11/2026) ----------
+  // Labirinto da Neblina: https://yggidle.online/wiki/itens/1280419/bau-da-neblina
+  var naghtFx = [{ c: null, s: { 'dmgAtkEle:Fantasma:Magic': 30 } }];
+  var neblinaItems = [
+    // https://yggidle.online/wiki/itens/400000/cancao
+    { id: 400000, n: 'Canção', c: 'a', s: 'headB', lv: 120, wt: 10, j: 'Transclasses e evoluções', fx: [
+      { c: null, s: { dmgBoth: 1 } },
+      { c: { set: [['Pingente da Harmonia']] }, s: { castVar: -10 } },
+      { c: { set: [['Pingente do Caos']] }, s: { critDmg: 10 } },
+      { c: { set: [['Pingente do Redemoinho']] }, s: { critDmg: 10, castVar: -10 } }
+    ] },
+    // https://yggidle.online/wiki/itens/4457/carta-naght-sieger
+    { id: 4457, n: 'Carta Naght Sieger', c: 'k', s: 'body', k: 2, wt: 1, fx: naghtFx }
+  ];
+  var knownIds = new Set((Y.items || []).map(function (it) { return it.id; }));
+  neblinaItems.forEach(function (it) { if (!knownIds.has(it.id)) Y.items.push(it); });
+
   var P = {
+    // Cliente v114 e ajustes 18–19/12; manter após regerar os dados.
+    1280623: { fx: [{"c":{"every":2},"s":{"matk":10}},{"c":{"every":3},"s":{"aspdPct":2}},{"c":{"every":4},"s":{"dmgAtkEle:Água:Magic":10}},{"c":{"r":7},"s":{"perfHit":30}},{"c":{"r":7},"s":{"matkPct":5}},{"c":{"r":9},"s":{"dmgSize:all:Magic":10}},{"c":{"r":11,"proc":"Ao realizar ataques físicos a distância"},"t":"5% de chance de conjurar [Amplificação Mística] nt. 10 em si mesmo por 15 segundos."},{"c":{"r":13,"proc":"Ao realizar ataques físicos a distância"},"t":"10% de chance de autoconjurar [Zero Absoluto] nv. 4."},{"c":{"r":15},"s":{"dmgAtkEle:Água:Magic":15}},{"c":{"r":15},"s":{"ignMdef:all":20}},{"c":{"set":[["Projétil Glacial","Cartucheira de Draupnir"]]},"s":{"skill:Esquife de Gelo":20}},{"c":{"set":[["Projétil Glacial","Cartucheira de Draupnir"]],"proc":"Ao realizar ataques físicos a distância"},"t":"20% de chance de autoconjurar [Esquife de Gelo] nv. 4."},{"c":{"set":[["Projétil Glacial","Cartucheira de Draupnir"]],"proc":"Ao realizar ataques físicos a distância"},"t":"5% de chance de autoconjurar [Grande Floco de Neve] nv. 5."}] },
+    28240: { fx: [{"c":{"every":2},"s":{"aspdPct":1}},{"c":{"every":3},"s":{"dmgRanged":5}},{"c":{"every":4},"s":{"skill:Ferir Alvo":25}},{"c":{"r":7},"s":{"aspdPct":10}},{"c":{"r":9},"s":{"dmgRanged":10}},{"c":{"r":11},"s":{"castVar":-15}},{"c":{"r":11},"s":{"skill:Ferir Alvo":30}},{"c":{"r":13},"s":{"dmgSize:all:Phys":15}},{"c":{"r":13},"s":{"cooldownSk:Ferir Alvo":-0.35}},{"c":{"r":15},"s":{"skill:Ferir Alvo":50}},{"c":{"r":15},"s":{"areaSk:Ferir Alvo":9}},{"c":{"set":[["Caubói de Kiwawa"]],"every":2},"s":{"dmgRanged":5}},{"c":{"set":[["Caubói de Kiwawa"]],"sset":30},"s":{"skill:Ferir Alvo":50}}] },
+    28241: { fx: [{"c":{"every":1},"s":{"crit":1}},{"c":{"every":2},"s":{"weaponAtkPct":2}},{"c":{"every":3},"s":{"dmgRanged":10}},{"c":{"every":4},"s":{"critDmg":10}},{"c":{"r":7},"s":{"aspdPct":10}},{"c":{"r":9},"s":{"dmgRanged":10}},{"c":{"r":11,"proc":"Ao realizar ataques físicos a distância"},"t":"10% de chance de autoconjurar [Mina do Justiceiro] nv. 10."},{"c":{"r":13},"s":{"dmgSize:all:Phys":15}},{"c":{"r":15,"proc":"Ao realizar ataques físicos a distância"},"t":"10% de chance de autoconjurar [Rajada Certeira] nv. 10."},{"c":{"r":15,"zone2":"sombrio","lowDepthNoAsc":1},"s":{"skill:Rajada Certeira":100}},{"c":{"r":15,"zone2":"sombrio","lowDepthNoAsc":1},"t":"A chance de lançar Rajada Certeira sobe para 35%."}] },
+    28243: { fx: [{"c":null,"t":"Habilita [Lançar Míssil] nv. 5."},{"c":{"every":1},"s":{"weaponAtkPct":1}},{"c":{"every":3},"s":{"dmgRanged":5}},{"c":{"every":4},"s":{"skill:Lançar Míssil":20}},{"c":{"r":7},"s":{"skill:Lançar Míssil":50}},{"c":{"r":9},"s":{"dmgRanged":10}},{"c":{"r":11},"t":"Habilita [Lançar Míssil] nv. 10."},{"c":{"r":11},"s":{"cooldownSk:Lançar Míssil":-0.5}},{"c":{"r":13},"s":{"afterCast":-15}},{"c":{"r":13},"t":"Contra alvo Fantasma, [Lançar Míssil] também usa a propriedade Fantasma."},{"c":{"r":15},"s":{"dmgSize:all:Phys":15}},{"c":{"r":15},"s":{"castVar":-10}}] },
+    16088: { fx: [{"c":{"every":1},"s":{"dmgRanged":1}},{"c":{"every":2},"s":{"atk":5}},{"c":{"every":4},"s":{"castVar":-2}},{"c":{"every":5},"s":{"skill:Esporo Explosivo":5}},{"c":{"r":7},"s":{"castVar":-15}},{"c":{"r":9},"s":{"dmgSize:all:Phys":10}},{"c":{"r":11},"t":"Habilita [Esporo Explosivo] nv. 10."},{"c":{"r":13},"s":{"areaSk:Esporo Explosivo":49}},{"c":{"r":15},"s":{"dmgRanged":15}},{"c":{"r":15},"s":{"afterCast":-10}}] },
+    // 1181/1185: a entrada alternativa do cliente perdia ATQ e nível da arma.
+    1181: { a: 250, wl: 4 },
+    1185: { a: 275, wl: 4 },
+    4457: { fx: naghtFx, noStack: 'naght-sieger' },
+    1281725: { card: 4457, fx: naghtFx, noStack: 'naght-sieger' },
+    300266: { s: 'body', noStack: 'espadachim-anonima', fx: [
+      { c: null, s: { hpPct: 15 } },
+      { c: { set: [['Carta Espadachim Egnigem']], job: 'Espadachim' }, s: { dmgRanged: 10, dmgMelee: 10 } },
+      { c: { set: [['Carta Espadachim Egnigem']], job: 'Espadachim', everySlot: 'body', every: 2 }, s: { hpPct: 2, dmgRanged: 2, dmgMelee: 2 } },
+      { c: { set: [['Carta Espadachim Egnigem']], job: 'Espadachim', everySlot: 'shoes', every: 2 }, s: { hpPct: 2, dmgRanged: 2, dmgMelee: 2 } }
+    ] },
+    1281726: { noStack: 'espadachim-anonima' },
+    1280228: { noStack: 'dragao-purpura' },
+    1281727: { noStack: 'dragao-purpura' },
+    15100: { fx: [{ c: null, t: 'Armadura encantada permanentemente com a propriedade Água.' }] },
+    15101: { fx: [{ c: null, t: 'Armadura encantada permanentemente com a propriedade Terra.' }] },
+
     // Bíblia da Promessa (Volume 2) (11/12/2026): bônus por refino só para Sumo Sacerdote
     2162: { fx: [{ c: null, t: 'Poder de cura +5%.' }, { c: null, t: 'Concede [Poder de Odin] nv. 2 enquanto equipado.' },
       { c: { every: 2, job: 'Sumo Sacerdote' }, s: { hpPct: 1 } }, { c: { every: 3, job: 'Sumo Sacerdote' }, s: { def: 5, mdef: 5 } },
@@ -115,9 +154,40 @@ window.YGG = window.YGG || {};
     1280737: { th: null },
     650056: { th: null, fx: [{"c": {"every": 2}, "s": {"atk": 10}}, {"c": {"every": 3}, "s": {"dmgRanged": 3}}, {"c": {"every": 4}, "s": {"skill:Arremessar Huuma": 25, "skill:Turbilhão de Pétalas": 25}}, {"c": {"r": 7}, "s": {"castVar": -10}}, {"c": {"r": 7}, "s": {"skill:Arremessar Huuma": 50, "skill:Turbilhão de Pétalas": 50}}, {"c": {"r": 9}, "s": {"aspdPct": 10}}, {"c": {"r": 11}, "t": "Recarga de [Turbilhão de Pétalas] -0,5s."}, {"c": {"r": 11}, "s": {"afterCast": -10}}, {"c": {"r": 13}, "s": {"dmgSize:all:Phys": 10}}, {"c": {"r": 15}, "t": "Habilita [Distorção Crescente] nv. 5."}, {"c": {"r": 15}, "s": {"ignDef:all": 20}}, {"c": {"r": 15}, "t": "Recarga de [Turbilhão de Pétalas] -0,5s."}] }
   };
+  // Preserve os demais efeitos já existentes.
+  // Propriedades das munições, conferidas na descrição oficial do cliente v114.
+  var ammo114 = {"13200":"Neutro","13201":"Sagrado","13202":"Neutro","13203":"Fogo","13204":"Vento","13205":"Veneno","13206":"Sombrio","13207":"Água","13215":"Neutro","13216":"Fogo","13217":"Água","13218":"Vento","13219":"Terra","13221":"Sagrado","13222":"Neutro","13228":"Fogo","13229":"Vento","13230":"Água","13231":"Veneno","13232":"Sombrio","13250":"Neutro","13251":"Neutro","13252":"Neutro","13253":"Neutro","13254":"Neutro","13255":"Água","13256":"Terra","13257":"Vento","13258":"Fogo","13259":"Veneno","1750":"Neutro","1751":"Sagrado","1752":"Fogo","1753":"Neutro","1754":"Água","1755":"Vento","1756":"Terra","1757":"Fantasma","1758":"Neutro","1759":"Água","1760":"Neutro","1761":"Neutro","1762":"Veneno","1763":"Veneno","1764":"Neutro","1765":"Neutro","1767":"Sombrio","1768":"Neutro","1769":"Neutro","1770":"Neutro","1771":"Neutro","1772":"Sagrado","1773":"Neutro","1774":"Neutro","1766":"Sagrado","1775":"Neutro","1776":"Neutro","13208":"Neutro","13210":"Neutro","13211":"Neutro","13212":"Neutro","13213":"Neutro","13214":"Neutro","13220":"Sagrado","13223":"Fogo","13224":"Vento","13225":"Veneno","13226":"Sombrio","13227":"Água","13295":"Neutro","18005":"Água","18006":"Vento","18007":"Terra","18008":"Fogo","18009":"Veneno","1220001":"Neutro","1220002":"Fantasma","1220003":"Sombrio","1220004":"Sagrado"};
+  var extras114 = {
+    16000: {c:{r:15, zone2:'sombrio', lowDepthNoAsc:1}, s:{'skill:Terror Ácido':200}},
+    540122: {c:{r:15, zone2:'sombrio', lowDepthNoAsc:1}, s:{'skill:Calor Solar':100}}
+  };
+  (Y.items || []).forEach(function (it) {
+    if (it.c === "m" && ammo114[it.id]) it.ele = ammo114[it.id];
+    if (extras114[it.id]) {
+      var fx = (P[it.id] || it).fx || [];
+      if (P[it.id]) P[it.id].fx = fx.concat(extras114[it.id]);
+      else it.fx = fx.concat(extras114[it.id]);
+    }
+    if (it.id === 2374) it.j = (it.j || '') + ', Ninja, Kagerou, Oboro';
+    if (it.id === 1865) it.fx = (it.fx || []).map(function (f) {
+      return f.t ? Object.assign({}, f, {t: f.t.replace(/ \(não vale com a Runa (?:Ying|Yang) da Ascensão\)/g, '')}) : f;
+    });
+  });
   (Y.items || []).forEach(function (it) {
     var p = P[it.id]; if (!p) return;
     Object.keys(p).forEach(function (k) { if (p[k] === null) delete it[k]; else it[k] = p[k]; });
+  });
+
+  // Na Foice, o requisito +10 dos três autocasts é da arma do conjunto, não do manto.
+  (Y.items || []).forEach(function (it) {
+    if (it.id !== 480683) return;
+    (it.fx || []).forEach(function (f) {
+      if (f.c && f.c.r === 10 && f.c.set && f.c.set.some(function (part) {
+        return part.some(function (name) { return name.indexOf('Espada do Selo ') === 0; });
+      })) {
+        f.c = Object.assign({}, f.c, { rx: 'Arma', proc: 'Ao realizar ataques físicos' });
+      }
+    });
   });
 
   // Classe da carta para as gemas (0 normal, 1 miniboss, 2 MVP). A geração só reconhecia o nome exato do monstro,
