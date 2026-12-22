@@ -774,3 +774,14 @@ table.meval tr.hard td{color:#e9a0a0}
 .stnm{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
 .stren{width:140px;padding:2px 4px}
 @media (max-width:700px){.wzsteps button{font-size:.8em;padding:3px 6px}.wzfoot{flex-wrap:wrap}}
+
+ /* Prévia equipada: canvas de origem com pivô fixo para comparar os ângulos. */
+.eqstage.dress-stage{height:278px}
+.dress-rig{position:absolute;inset:0;display:grid;place-items:end center;isolation:isolate;padding-bottom:0}
+.dress-sprite{position:relative;width:min(100%,302px);height:auto;max-height:100%;object-fit:contain;object-position:center bottom;image-rendering:pixelated;visibility:hidden;filter:drop-shadow(0 12px 17px #090f0cb0)}
+.dress-sprite.ready{visibility:visible}
+.dress-angles{margin-top:1px}
+.dress-angles button{min-width:72px}
+.dress-status,.dress-warning{display:block;width:100%;text-align:center;font-size:11px;line-height:1.25;color:#b3b7aa}
+.dress-warning{color:#e3bd7a;overflow-wrap:anywhere}
+@media(max-width:820px){.eqstage.dress-stage{height:226px}.dress-sprite{width:min(100%,245px)}}

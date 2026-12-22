@@ -2217,6 +2217,70 @@
     });
     return h('span', { class: 'wornl', 'aria-hidden': 'true' }, out);
   }
+  // Na aba Visual, a imagem é uma composição de sprites (ACT/SPR), não uma camada de ícones.
+  // Usa a mesma aparência base da classe. O mapa só traduz recursos compartilhados verificados.
+  var VIS_SLOTS = ['vT', 'vM', 'vB', 'vC'], visFacing = 0;
+  function visualSelection(eq) {
+    var views = Y.visualView || {}, by = [], unsupported = [], seen = {};
+    VIS_SLOTS.forEach(function (sl, i) {
+      var e = eq[sl], it = e && Y.itemById[e.id], v = it && views[it.id];
+      if (it && !v) unsupported.push(it.n);
+      // A mesma peça em duas entradas não deve ser desenhada duas vezes.
+      if (i < 3 && v && seen[v]) v = 0;
+      if (i < 3 && v) seen[v] = true;
+      by.push(v || 0);
+    });
+    return {views:by, unsupported:unsupported};
+  }
+  function visualSpriteUrl(cls, sex, v, facing) {
+    var job = cls === 'nov' ? 4001 : SPR[cls];
+    if (job == null) return null;
+    var g = job === 4020 ? 'male' : job === 4021 || sex === 'f' ? 'female' : 'male';
+    var q = new URLSearchParams({job:job, gender:g, head:1, action:facing, frame:0, headdir:'straight',
+      canvas:'168x152+84+126', enableShadow:'false'});
+    if (v.slice(0, 3).some(Boolean)) q.set('headgear', v.slice(0, 3).join(','));
+    if (v[3]) q.set('garment', String(v[3]));
+    return 'https://assets.latam-tools.com.br/image?' + q.toString();
+  }
+  function dressedPreview(cl) {
+    var v = visualSelection(b.eq);
+    var lab = h('small', { class:'dress-status', role:'status', 'aria-live':'polite' }, ['Montando a prévia…']);
+    var rig = h('div', { class:'dress-rig', 'aria-label':'Prévia de equipamento equipado' });
+    var img = null;
+    var fallback = null;
+    var unsupported = v.unsupported.length ? h('small', {class:'dress-warning', title:v.unsupported.join(' · ')},
+      ['Sem sprite neste preview: ' + v.unsupported.join(', ')]) : null;
+    function update() {
+      var url = visualSpriteUrl(b.cls, b.sex, v.views, visFacing);
+      if (img) { img.onload = img.onerror = null; img.remove(); img = null; }
+      if (fallback) { fallback.remove(); fallback = null; }
+      function failed() {
+        if (img) img.remove();
+        fallback = spriteEl(b.cls, 'big'); rig.appendChild(fallback);
+        lab.textContent = 'Prévia indisponível agora · personagem sem visuais';
+      }
+      if (!url) { failed(); return; }
+      lab.textContent = 'Montando a prévia…';
+      img = h('img', { class:'dress-sprite', width:168, height:152, draggable:'false', referrerpolicy:'no-referrer',
+        alt:'Sprite de ' + cl.n + ' ' + (visFacing === 4 ? 'de costas' : 'de frente') + (v.views.some(Boolean) ? ' com os visuais disponíveis' : ' sem visuais') });
+      img.onload = function () {
+        lab.textContent = v.views.some(Boolean) ? 'Visuais equipados · sprite do personagem' : 'Personagem sem visuais';
+        img.classList.add('ready');
+      };
+      img.onerror = failed;
+      rig.appendChild(img);
+      img.src = url;
+    }
+    var angles = h('div', {class:'seg2 dress-angles', 'aria-label':'Ângulo do personagem'}, [[0,'Frente'],[4,'Costas']].map(function (o) {
+      return h('button', {type:'button', class:visFacing===o[0]?'on':'', 'aria-pressed':String(visFacing===o[0]), on:{click:function(){
+        if (visFacing === o[0]) return;
+        visFacing = o[0]; Array.prototype.forEach.call(angles.children, function(bt,i){ var active = (i===0?0:4)===visFacing; bt.classList.toggle('on',active); bt.setAttribute('aria-pressed',String(active)); }); update();
+      }}}, [o[1]]);
+    }));
+    var stage = h('div',{class:'eqstage dress-stage'},[h('span',{class:'rune'}),h('span',{class:'motes'}),h('span',{class:'ped'}),rig]);
+    update();
+    return [stage, angles, lab, unsupported];
+  }
   // ---------- comando do jogo: @item3 <item> <refino> <raridade 1-6> <tier 1-4> [linha x4] [carta x4] ----------
   // Ex.: @item3 1201 10 6 4 atq:5 critico:8 - - 4001 0 0 0 · linha vazia = "-", carta vazia = 0.
   // Item completo: refino, linhas, cartas, gemas e encantamento de batina (sempre no 2º encaixe de carta).
@@ -2321,10 +2385,15 @@
     if (eqMode === 'pet') { win.appendChild(petPanel()); t.appendChild(win); return; }
     var grid = h('div', { class: 'eqgrid' });
     var colL = h('div', { class: 'eqcol' }), colR = h('div', { class: 'eqcol' });
-    EQL.forEach(function (sl) { colL.appendChild(eqPos(sl, 'l')); });
-    EQR.forEach(function (sl) { colR.appendChild(eqPos(sl, 'r')); });
-    var mid = h('div', { class: 'eqmid' }, [h('div', { class: 'eqstage' }, [h('span', { class: 'rune' }), h('span', { class: 'motes' }), h('span', { class: 'ped' }), spriteEl(b.cls, 'big'), wornGear()]),
-      h('div', { class: 'eqname' }, [h('b', null, [b.name || 'Sem nome']), h('small', null, [cl.n + ' · Nv ' + b.lv])])]);
+    if (eqMode === 'visual') {
+      ['headT', 'headB'].forEach(function (sl) { colL.appendChild(eqPos(sl, 'l')); });
+      ['headM', 'cloak'].forEach(function (sl) { colR.appendChild(eqPos(sl, 'r')); });
+    } else {
+      EQL.forEach(function (sl) { colL.appendChild(eqPos(sl, 'l')); });
+      EQR.forEach(function (sl) { colR.appendChild(eqPos(sl, 'r')); });
+    }
+    var stage = eqMode === 'visual' ? dressedPreview(cl) : [h('div', { class: 'eqstage' }, [h('span', { class: 'rune' }), h('span', { class: 'motes' }), h('span', { class: 'ped' }), spriteEl(b.cls, 'big'), wornGear()])];
+    var mid = h('div', { class: 'eqmid' }, stage.concat([h('div', { class: 'eqname' }, [h('b', null, [b.name || 'Sem nome']), h('small', null, [cl.n + ' · Nv ' + b.lv])])]));
     grid.appendChild(colL); grid.appendChild(mid); grid.appendChild(colR);
     win.appendChild(grid);
     if (eqMode === 'base') win.appendChild(h('div', { class: 'eqammo' }, [petSlot(), eqSlot('ammo', 'r')]));
