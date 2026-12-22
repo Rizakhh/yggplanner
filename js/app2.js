@@ -2205,20 +2205,7 @@
     if (it) tipOn(bt, function () { return itemTip(it, e, sl); });
     return bt;
   }
-  // visual no avatar: não há sprite do item vestido, então o ícone fica na posição do corpo; o Visual vence o equipamento comum
-  var WORN = [['headT', 'top'], ['headM', 'mid'], ['headB', 'low'], ['cloak', 'cape']];
-  function wornGear() {
-    var seen = {}, out = [];
-    WORN.forEach(function (w) {
-      var v = b.eq[EQMAP.visual[w[0]]], e = v && Y.itemById[v.id] ? v : b.eq[w[0]], it = e && Y.itemById[e.id];
-      if (!it || seen[it.id]) return; seen[it.id] = 1;
-      var el = h('span', { class: 'worn w-' + w[1] + (e === v ? ' vis' : ''), title: (e === v ? 'Visual: ' : '') + it.n }, [itemIcon(it.id, 'wico')]);
-      out.push(el);
-    });
-    return h('span', { class: 'wornl', 'aria-hidden': 'true' }, out);
-  }
-  // Na aba Visual, a imagem é uma composição de sprites (ACT/SPR), não uma camada de ícones.
-  // Usa a mesma aparência base da classe. O mapa só traduz recursos compartilhados verificados.
+  // Comum and Visual render the same equipped costume sprites.
   var VIS_SLOTS = ['vT', 'vM', 'vB', 'vC'], visFacing = 0;
   function visualSelection(eq) {
     var views = Y.visualView || {}, by = [], unsupported = [], seen = {};
@@ -2392,7 +2379,7 @@
       EQL.forEach(function (sl) { colL.appendChild(eqPos(sl, 'l')); });
       EQR.forEach(function (sl) { colR.appendChild(eqPos(sl, 'r')); });
     }
-    var stage = eqMode === 'visual' ? dressedPreview(cl) : [h('div', { class: 'eqstage' }, [h('span', { class: 'rune' }), h('span', { class: 'motes' }), h('span', { class: 'ped' }), spriteEl(b.cls, 'big'), wornGear()])];
+    var stage = (eqMode === 'base' || eqMode === 'visual') ? dressedPreview(cl) : [h('div', { class: 'eqstage' }, [h('span', { class: 'rune' }), h('span', { class: 'motes' }), h('span', { class: 'ped' }), spriteEl(b.cls, 'big')])];
     var mid = h('div', { class: 'eqmid' }, stage.concat([h('div', { class: 'eqname' }, [h('b', null, [b.name || 'Sem nome']), h('small', null, [cl.n + ' · Nv ' + b.lv])])]));
     grid.appendChild(colL); grid.appendChild(mid); grid.appendChild(colR);
     win.appendChild(grid);
