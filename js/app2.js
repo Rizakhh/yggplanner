@@ -449,9 +449,14 @@
     return out;
   }
   // a rota de mapas do guia acompanha os steps: cada step com mapa vira um mapa da rota na faixa de nível dele
+  function huntTargets(code, ids) {
+    if (!Array.isArray(ids) || !code) return [];
+    var allowed = ((Y.mapInfo[code] || {}).mob || []).map(function (r) { return +r[0]; });
+    return Array.from(new Set(ids.map(Number))).filter(function (id) { return allowed.indexOf(id) !== -1; });
+  }
   function stepsToGuide() {
     var w = gw(); w.maps = (w.maps || []).filter(function (e) { return !e.st; });
-    (b.steps || []).forEach(function (s, i) { if (s.map) w.maps.push({ m: s.map, de: s.de, ate: s.ate, nota: stTitle(i) + (s.nota ? ': ' + s.nota : ''), st: 1 }); });
+    (b.steps || []).forEach(function (s, i) { if (s.map) w.maps.push({ m: s.map, de: s.de, ate: s.ate, nota: stTitle(i) + (s.nota ? ': ' + s.nota : ''), st: 1, hunt: huntTargets(s.map, s.hunt) }); });
   }
   function stepSnap(de, ate, map, nota) {
     var tr = {}; Object.keys(b.tree || {}).forEach(function (a) { if (b.tree[a]) tr[a] = b.tree[a]; });
@@ -512,6 +517,23 @@
     if (idx !== b.stp) setStep(idx, true);
     wzResume = null;
     var S = b.steps, cur0 = S[idx], prev = S[idx - 1], map = cur0.map || '', stage = stage0 || 0;
+    var targets = Object.create(null);
+    if (map) targets[map] = huntTargets(map, cur0.hunt);
+    function huntEditor() {
+      var mob = ((Y.mapInfo[map] || {}).mob || []);
+      if (!mob.length) return null;
+      var picks = targets[map] || (targets[map] = []), count = h('small', { class:'mut', 'aria-live':'polite' });
+      function updateCount() { count.textContent = picks.length ? picks.length + (picks.length === 1 ? ' alvo prioritário' : ' alvos prioritários') : 'Nenhum alvo prioritário'; }
+      updateCount();
+      return h('section', { class:'hunt-editor' }, [
+        h('div', { class:'row' }, [h('b', null, ['Prioridade de caça']), h('span', {class:'grow'}), count]),
+        h('div', { class:'tip' }, ['Clique nos monstros que este step deve priorizar. As marcações são salvas com o step e não alteram a simulação.']),
+        h('div', { class:'hunt-list' }, [mobTable(mob, true, 0, { ids:picks, change:function (id) {
+          var i = picks.indexOf(id); if (i === -1) picks.push(id); else picks.splice(i, 1);
+          updateCount(); return i === -1;
+        } })])
+      ]);
+    }
     var box = h('div', { class: 'wzbody' });
     var iNome = h('input', { type: 'text', class: 'wzname', maxlength: 40, value: cur0.nome || '', placeholder: 'ex.: Começo em Prontera, Troca para Lorde, Farm de Orc…' });
     var iDe = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: cur0.de, style: 'width:64px' });
@@ -602,7 +624,7 @@
       } else if (stage === 2) {
         mapBt.textContent = map ? (Y.maps[map] || [map])[0] + ' · ' + map : 'Escolher mapa…';
         box.appendChild(h('div', { class: 'row' }, ['Mapa onde upar ', mapBt, map ? h('button', { class: 'sm ghost', title: 'Sem mapa', on: { click: function () { map = ''; draw(); } } }, ['✕']) : null]));
-        if (map) { var me = mapEval(map, L, +iDe.value || 1); if (me) box.appendChild(me); }
+        if (map) { var hunt = huntEditor(); if (hunt) box.appendChild(hunt); var me = mapEval(map, L, +iDe.value || 1); if (me) box.appendChild(me); }
         else tip('Escolha o mapa onde o personagem upa neste step (obrigatório). Com ele, o guia mostra o tempo estimado para subir do Nv ' + (+iDe.value || 1) + ' ao ' + L + ' com a build do step.');
       } else if (stage === 3) {
         if (prev) box.appendChild(h('div', { class: 'row strst' }, [h('b', null, ['Reset no início do step:']),
@@ -662,6 +684,7 @@
       var a = Math.max(1, Math.min(175, +iDe.value || 1)), z = Math.max(a, Math.min(175, +iAte.value || a));
       if (stepProblems(z, b.stats, b.tree || {}, map, iNota.value.trim(), null, job).length) { go(WZ.length - 1); return; }
       var s = S[idx]; s.de = a; s.ate = z; s.map = map; s.nota = iNota.value.trim(); s.caos = iCaos.checked; s.jc = job.jc; s.jl = job.jl;
+      var hunt = huntTargets(map, targets[map]); if (hunt.length) s.hunt = hunt; else delete s.hunt;
       var nm = iNome.value.trim(); if (nm) s.nome = nm; else delete s.nome;
       if (rs.a) s.rsa = 1; else delete s.rsa; if (rs.h) s.rsh = 1; else delete s.rsh;
       b.lv = z; stepSync(); stepsToGuide(); gLv = z; syncHeader(); wzResume = null;
@@ -838,7 +861,7 @@
       ol.appendChild(h('li', { class: 'stit' }, [
         h('div', { class: 'sth' }, [(function () { var nb = h('b', { class: 'stn', title: 'Duplo clique: renomear', on: { dblclick: function () { renameInline(nb, i); } } }, [stTitle(i)]); return nb; })(), h('span', { class: 'stlv' }, ['Nv ' + s.de + ' → ' + s.ate]), h('span', { class: 'chip', title: 'Classe e nível de classe no fim do step (pontos de habilidade)' }, [jobName(jobOf(s))]),
           (function () { var hr = stepHours(i); return s.map ? h('span', { class: 'chip ' + (hr == null ? 'bad' : ''), title: 'Tempo estimado para ir do Nv ' + s.de + ' ao ' + s.ate + ' neste mapa com a build do step (simulação + tabela de EXP do rAthena Renewal × multiplicador de EXP)' }, ['⏱ ' + (hr == null ? 'não sobe no mapa' : '≈ ' + fmtHours(hr))]) : null; })(),
-          mp ? h('span', { class: 'stmap', title: 'Ampliar mapa', on: { click: function () { openMapModal(s.map, s.ate); } } }, [mapImg(s.map, 'mthumb'), h('span', null, [mp[0], h('small', null, [s.map])])]) : h('span', { class: 'mut' }, ['sem mapa']),
+          mp ? h('span', { class: 'stmap', title: 'Ampliar mapa', on: { click: function () { openMapModal(s.map, s.ate, s.hunt); } } }, [mapImg(s.map, 'mthumb'), h('span', null, [mp[0], h('small', null, [s.map])])]) : h('span', { class: 'mut' }, ['sem mapa']),
           h('span', { class: 'grow' }),
           h('span', { class: p.free < 0 ? 'bad' : p.free ? 'warn' : 'ok', title: 'Pontos de atributo usados / disponíveis no Nv ' + s.ate }, [fmt(p.used) + ' / ' + fmt(p.tot) + ' pts']),
           h('span', { class: 'stbt' }, [i === b.stp ? h('span', { class: 'chip ok', title: 'As abas Status, Equipamentos e Habilidades mostram este step' }, ['● ativo']) : h('button', { class: 'sm', title: 'Torna este step o ativo: as abas passam a mostrar o nível, atributos, equipamentos e habilidades dele', on: { click: function () { setStep(i); } } }, ['Abrir']),
@@ -850,6 +873,7 @@
         ev.length || drp ? h('div', { class: 'evrow' }, evChips(ev).concat(drp ? [h('span', { class: 'evchip bad', title: 'Este step tem menos pontos que o anterior num atributo ou habilidade, mas não marca reset. Abra o ✎ e marque o reset.' }, ['⚠ baixa pontos sem reset'])] : [])) : null,
         dd.length ? diffLine(dd, [], !prev ? 'Distribuição:' : s.rsa ? 'Nova distribuição (reset):' : 'Desde o step anterior:') : null,
         sd.length ? sk : null,
+        huntSummary(s.map, s.hunt),
         s.nota ? h('div', { class: 'note ok' }, [h('i', null, ['✦']), s.nota]) : null]));
     });
     c.appendChild(ol);
@@ -1497,10 +1521,10 @@
     return h('span', { class: 'mcost', title: 'Custo para entrar no mapa: ' + fmt(c.vip) + ' zeny com VIP, ' + fmt(c.free) + ' zeny sem VIP' },
       [long ? 'Entrada ' : '', h('b', null, [kz(c.vip)]), ' VIP · ', h('b', null, [kz(c.free)]), ' sem VIP']);
   }
-  function openMapModal(code, pl) {
+  function openMapModal(code, pl, hunt) {
     var info = Y.mapInfo[code] || {}, mp = Y.maps[code] || [code];
     openModal(h('div', { class: 'mapbig' }, [h('div', { class: 'mhead' }, [h('h3', null, [mp[0] + ' · ' + code]), mapLocked(code) ? h('span', { class: 'lockt' }, ['Bloqueado']) : costTag(code, true), h('button', { on: { click: closeModal } }, ['Fechar'])]),
-      h('div', { class: 'mbwrap' }, [h('div', { class: 'mbimg' }, [mapImg(code, 'mmapbig')]), mobTable(info.mob || [], true, pl)])]), 'wide');
+      h('div', { class: 'mbwrap' }, [h('div', { class: 'mbimg' }, [mapImg(code, 'mmapbig')]), mobTable(info.mob || [], true, pl, {ids:huntTargets(code, hunt)})])]), 'wide');
   }
   // EXP média do mapa no nível pl (ponderada pela quantidade de cada monstro)
   function mapExpPct(mob, pl) {
@@ -1519,7 +1543,11 @@
     });
     return tb;
   }
-  function mobTable(mob, full, pl) {
+  function huntSummary(code, ids) {
+    var names = huntTargets(code, ids).map(function (id) { return (Y.monById[id] || {n:'#' + id}).n; });
+    return names.length ? h('div', { class:'hunt-summary' }, [h('b', null, ['Prioridade de caça: ']), names.join(', ')]) : null;
+  }
+  function mobTable(mob, full, pl, hunt) {
     var hasPl = pl > 0;
     var tb = h('table', { class: 'mobt' }, [h('tr', null, [h('th', null, ['Monstro']), h('th', null, ['Qtd.']), h('th', null, ['EXP base']), h('th', null, ['EXP classe']),
       hasPl ? h('th', { title: 'Quanto da EXP do monstro o personagem recebe no Nv ' + pl + ', pela diferença de nível' }, ['EXP no Nv ' + pl]) : null])]);
@@ -1533,6 +1561,23 @@
       var tr = h('tr', null, [h('td', null, [h('span', { class: 'mcell' }, [h('span', { class: 'mbox' }, [mobImg(r[0])]), h('span', null, [h('b', null, [m.n]), h('small', null, ['Nv ' + m.lv + (m.ele ? ' · ' + m.ele + ' ' + (m.el || '') : '') + (m.race ? ' · ' + m.race : '')])])])]),
         h('td', { class: 'n' }, [fmt(r[1])]), h('td', { class: 'n xb' }, [fmt(r[2])]), h('td', { class: 'n xj' }, [fmt(r[3])]),
         hasPl ? h('td', { class: 'n' }, [m.lv > 0 ? expChip(pl, m.lv) : '—']) : null]);
+      if (hunt) {
+        var id = +r[0], on = hunt.ids.indexOf(id) !== -1, cell = tr.firstChild;
+        var badge = h('span', {class:'hunt-badge', hidden:!on}, ['Prioridade']);
+        cell.appendChild(badge);
+        tr.classList.toggle('hunt-selected', on);
+        if (hunt.change) {
+          var label = cell.firstChild;
+          var btn = h('button', {type:'button', class:'hunt-toggle', 'aria-label':'Prioridade: ' + m.n, 'aria-pressed':String(on)});
+          cell.insertBefore(btn, label); btn.appendChild(label);
+          tr.classList.add('hunt-pickable');
+          tr.addEventListener('click', function () {
+            var selected = hunt.change(id);
+            tr.classList.toggle('hunt-selected', selected); badge.hidden = !selected;
+            btn.setAttribute('aria-pressed', String(selected));
+          });
+        }
+      }
       tipOn(tr, function () { return h('div', { class: 'stip' }, [h('b', null, [m.n]), h('div', { class: 'tip' }, ['HP ' + fmt(m.hp) + ' · DEF ' + (m.def || 0) + ' · MDEF ' + (m.mdef || 0) + ' · ' + (m.size || '')]), lootTable(r[0])]); });
       tb.appendChild(tr);
     });
@@ -1813,7 +1858,7 @@
     function mapCard(e, i) {
       var info = Y.mapInfo[e.m] || { mob: [] }, mp = Y.maps[e.m] || [e.m, 0, '', 0], on = L >= e.de && L <= e.ate, lk = mapLocked(e.m);
       var bang = e.nota ? h('button', { class: 'bang' + (gNote === e.m ? ' open' : ''), title: 'Ver comentário', on: { click: function (ev) { ev.stopPropagation(); gNote = gNote === e.m ? null : e.m; drawMaps(); } } }, ['!']) : null;
-      var thumb = h('div', { class: 'gthumb', title: 'Ampliar mapa', on: { click: function () { openMapModal(e.m, L); } } }, [mapImg(e.m), h('span', { class: 'zoom' }, ['⤢'])]);
+      var thumb = h('div', { class: 'gthumb', title: 'Ampliar mapa', on: { click: function () { openMapModal(e.m, L, e.hunt); } } }, [mapImg(e.m), h('span', { class: 'zoom' }, ['⤢'])]);
       var tot = info.mob.reduce(function (s, r) { return s + r[1]; }, 0), xp = mapExpPct(info.mob, L);
       var un = TIERLV[mp[1]] || 1;
       function setLv(k, v) { var W = gw().maps[i]; v = Math.max(1, Math.min(175, Math.round(+v) || (k === 'de' ? 1 : 175))); W[k] = v; if (W.ate < W.de) { if (k === 'de') W.ate = W.de; else W.de = W.ate; } gSave(); }
@@ -1833,7 +1878,7 @@
         h('span', null, [h('small', null, ['Monstros']), h('b', null, [fmt(tot)])]),
         info.el ? h('span', null, [h('small', null, ['Elemento ideal']), h('b', { class: 'el' }, [info.el])]) : null,
         mapCost(e.m) ? h('span', null, [h('small', null, ['Entrada (VIP / sem VIP)']), h('b', { class: 'zc' }, [kz(mapCost(e.m).vip) + ' / ' + kz(mapCost(e.m).free)])]) : null]);
-      var body = h('div', { class: 'gmb' }, [head, warn, stats, mobTable(info.mob, false, L)]);
+      var body = h('div', { class: 'gmb' }, [head, warn, stats, huntSummary(e.m, e.hunt), mobTable(info.mob, false, L, {ids:huntTargets(e.m, e.hunt)})]);
       if (gNote === e.m && e.nota) body.insertBefore(h('div', { class: 'gnote' }, [h('b', null, ['! Comentário']), h('div', null, [e.nota])]), stats);
       if (gEdit) {
         var W = gw().maps[i];
