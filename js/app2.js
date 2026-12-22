@@ -160,7 +160,7 @@
     Object.keys(o.eq).forEach(function (k) { var e = o.eq[k]; if (!e || typeof e !== 'object') return; if (e.tier > 4) e.tier = 4; clampLines(e); });
     return o;
   }
-  function save() { if (TM) { if (TM.kind === 'caos') { ACC.caos.cur = b.caos; acctSave(); } return; } stepSync(); undoPush(); try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { } updateState(); }
+  function save() { if (TM) { if (TM.kind === 'caos') { ACC.caos.cur = b.caos; acctSave(); } return; } stepSync(); undoPush(); var ok = true; try { localStorage.setItem(LS, JSON.stringify(b)); } catch (e) { ok = false; } updateState(); return ok; }
 
   // ---------- desfazer / refazer (Ctrl+Z, Ctrl+Y) ----------
   // cada salvamento guarda a build anterior; mudanças em menos de 0,6 s viram um passo só
@@ -196,6 +196,43 @@
   }
   // ---------- biblioteca de builds ----------
   var LIB = 'yggplanner.lib', CUR = 'yggplanner.cur', curId = null, savedSnap = null;
+  // Rascunhos locais, fora da build e de qualquer Link/Exportar.
+  var DRAFT_WORK = 'yggplanner.drafts.working';
+  var draftWorking = draftGet(DRAFT_WORK) || draftToken();
+  draftSet(DRAFT_WORK, draftWorking);
+  function draftGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function draftSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+  function draftToken() { return 'w-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2); }
+  function draftNewBuild() { draftWorking = draftToken(); draftSet(DRAFT_WORK, draftWorking); }
+  function draftScope() { return 'yggplanner.drafts.v1.' + (curId || draftWorking); }
+  function draftRead(k) { try { return JSON.parse(draftGet(k)) || {}; } catch (e) { return {}; } }
+  function draftWrite(k, o) { draftSet(k, Object.keys(o).length ? JSON.stringify(o) : null); }
+  function draftClear(k, id) { var o = draftRead(k); delete o[id]; draftWrite(k, o); }
+  function draftField(el, id, original, onInput) {
+    var k = draftScope(), saved = draftRead(k)[id];
+    original = String(original || '');
+    if (saved && saved.base === original && typeof saved.text === 'string') el.value = saved.text;
+    el.addEventListener('input', function () {
+      var o = draftRead(k);
+      if (el.value === original) delete o[id]; else o[id] = { base: original, text: el.value };
+      draftWrite(k, o); if (onInput) onInput();
+    });
+    return function () { draftClear(k, id); };
+  }
+  function stepDraftRemap(i, j) {
+    var k = draftScope(), o = draftRead(k), n = {};
+    Object.keys(o).forEach(function (id) {
+      var m = /^step:(\d+):(.*)$/.exec(id);
+      if (!m) { n[id] = o[id]; return; }
+      var x = +m[1];
+      if (j == null) { if (x === i) return; if (x > i) x--; }
+      else if (x === i) x = j;
+      else if (x >= Math.min(i,j) && x <= Math.max(i,j)) x += i < j ? -1 : 1;
+      n['step:' + x + ':' + m[2]] = o[id];
+    });
+    draftWrite(k, n);
+  }
+
   function libGet() { try { return JSON.parse(localStorage.getItem(LIB) || '{}'); } catch (e) { return {}; } }
   function libSet(o) { try { localStorage.setItem(LIB, JSON.stringify(o)); return true; } catch (e) { toast('Não foi possível salvar (armazenamento cheio ou bloqueado)'); return false; } }
   function snap() { var c = Object.assign({}, b); return JSON.stringify(c); }
@@ -214,6 +251,10 @@
     }
     lib[id] = { name: b.name, ts: Date.now(), cls: b.cls, lv: b.lv, b: JSON.parse(JSON.stringify(b)) };
     if (!libSet(lib)) return;
+    if (!curId) {
+      var oldDrafts = draftScope(), d = draftGet(oldDrafts);
+      if (d) { draftSet('yggplanner.drafts.v1.' + id, d); draftSet(oldDrafts, null); }
+    }
     curId = id; try { localStorage.setItem(CUR, id); } catch (e) { }
     savedSnap = snap(); updateState(); toast('Build salva: ' + b.name);
   }
@@ -235,7 +276,7 @@
           h('button', { on: { click: function () { var n = prompt('Novo nome:', e.name); if (n === null) return; var l = libGet(); l[id].name = n.trim() || e.name; l[id].b.name = l[id].name; libSet(l); if (id === curId) { b.name = l[id].name; $('#bName').value = b.name; savedSnap = snap(); updateState(); } openLib(); } } }, ['Renomear']),
           h('button', { on: { click: function () { var l = libGet(), nid = 'b' + Date.now().toString(36); var c = JSON.parse(JSON.stringify(l[id])); c.name += ' (cópia)'; c.b.name = c.name; c.ts = Date.now(); l[nid] = c; libSet(l); openLib(); } } }, ['Duplicar']),
           h('button', { on: { click: function () { navigator.clipboard.writeText(JSON.stringify(e.b)).then(function () { toast('JSON copiado'); }); } } }, ['Copiar JSON']),
-          h('button', { on: { click: function () { if (!confirm('Excluir “' + e.name + '”? Não dá para desfazer.')) return; var l = libGet(); delete l[id]; libSet(l); if (id === curId) { curId = null; savedSnap = null; updateState(); } openLib(); } } }, ['Excluir'])])]));
+          h('button', { on: { click: function () { if (!confirm('Excluir “' + e.name + '”? Não dá para desfazer.')) return; var l = libGet(); delete l[id]; libSet(l); draftSet('yggplanner.drafts.v1.' + id, null); if (id === curId) { curId = null; savedSnap = null; draftNewBuild(); try { localStorage.removeItem(CUR); } catch (e) { } updateState(); } openLib(); } } }, ['Excluir'])])]));
     });
     openModal(h('div', null, [h('h3', null, ['Minhas builds (' + ids.length + ')']), box,
       h('div', { class: 'tip', style: 'margin-top:8px' }, ['Salvas apenas neste navegador. Para levar para outro computador, use Exportar ou Link.']),
@@ -353,14 +394,14 @@
   // cada step guarda uma foto da build no nível final da faixa; vai junto no Exportar e no Link
   var STN3 = { str: 'FOR', agi: 'AGI', vit: 'VIT', int: 'INT', dex: 'DES', luk: 'SOR' };
   // menor nível cujos pontos de atributo pagam os atributos st (null se nem o Nv 175 paga)
-  function lvForStats(st, from) { var need = E.statSpent(st), bp = b.bonusPts || 0, lv = Math.max(1, from || 1); while (lv <= 175 && E.statPointsTotal(lv, b.cls) + bp < need) lv++; return lv > 175 ? null : lv; }
+  function lvForStats(st, from) { var need = E.statSpent(st), bp = b.bonusPts || 0, lv = Math.max(1, from || 1); while (lv <= 175 && E.statPointsTotal(lv, b.cls, b.opt) + bp < need) lv++; return lv > 175 ? null : lv; }
   // a aba Status nunca fica com pontos negativos: pedir mais pontos sobe o nível; se nem o Nv 175 paga, o atributo volta
   function fitStatLv(k) {
     var lv = lvForStats(b.stats, b.lv);
     if (lv == null) { while (b.stats[k] > 1 && lvForStats(b.stats, b.lv) == null) b.stats[k]--; lv = lvForStats(b.stats, b.lv) || b.lv; toast('Nem o Nv 175 tem pontos para mais ' + STN3[k] + ': ficou em ' + b.stats[k]); }
     if (lv > b.lv) { b.lv = lv; syncHeader(); toast('Nível subiu para ' + lv + ' para pagar os atributos'); }
   }
-  function stepPts(lv, st) { var tot = E.statPointsTotal(lv, b.cls) + (b.bonusPts || 0), used = E.statSpent(st); return { tot: tot, used: used, free: tot - used }; }
+  function stepPts(lv, st, bonus) { var tot = E.statPointsTotal(lv, b.cls, b.opt) + (bonus == null ? (b.bonusPts || 0) : (+bonus || 0)), used = E.statSpent(st); return { tot: tot, used: used, free: tot - used }; }
   // pontos de habilidade: cada aba libera os pontos ao longo da faixa de níveis dela no guia (editável no Guia > Editar)
   function stepSkPtsLv(tr, L) {
     var T = tabsOf(), RG = skRanges(T, guide());
@@ -458,11 +499,11 @@
   }
   function stepRemove(i) {
     var S = b.steps, act = b.stp; stepSync();
-    S.splice(i, 1);
+    stepDraftRemap(i, null); S.splice(i, 1);
     if (i === act) { b.stp = null; if (S.length) { var j = Math.min(i, S.length - 1); stepApply(b, S[j]); b.stp = j; b = ensure(b); syncHeader(); } }
     else if (act != null && act > i) b.stp = act - 1;
   }
-  function stepMove(i, d) { var S = b.steps; stepSync(); var a = S[b.stp]; moveIt(S, i, d); if (a) b.stp = S.indexOf(a); }
+  function stepMove(i, d) { var S = b.steps; stepSync(); var a = S[b.stp]; var moved = S[i]; moveIt(S, i, d); if (moved && S.indexOf(moved) !== i) stepDraftRemap(i, S.indexOf(moved)); if (a) b.stp = S.indexOf(a); }
   // janela do step em etapas: nome, nível e classe, mapa, atributos, habilidades, equipamentos e revisão.
   // As etapas podem ser abertas em qualquer ordem; “Equipamentos” leva à aba e o botão “Continuar” traz de volta.
   var WZ = ['Nome', 'Nível e classe', 'Mapa', 'Atributos', 'Habilidades', 'Equipamentos', 'Instrução e revisão'];
@@ -476,6 +517,10 @@
     var iDe = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: cur0.de, style: 'width:64px' });
     var iAte = h('input', { type: 'number', class: 'num', min: 1, max: 175, value: cur0.ate, style: 'width:64px' });
     var iNota = h('textarea', { class: 'stnota', placeholder: 'Instrução do step (obrigatória): ex. “upar no mapa até o Nv 32, priorizando FOR e Golpe Fulminante; fazer a missão de liberação do T2”' }, [cur0.nota || '']);
+    var draftPendingStep = !!nw;
+    function keepNewStep() { if (draftPendingStep) { draftPendingStep = false; save(); drawTab(); } }
+    var clearNome = draftField(iNome, 'step:' + idx + ':nome', cur0.nome, keepNewStep);
+    var clearNota = draftField(iNota, 'step:' + idx + ':nota', cur0.nota, keepNewStep);
     var iCaos = h('input', { type: 'checkbox', checked: cur0.caos !== false });
     var rs = { a: !!cur0.rsa, h: !!cur0.rsh };
     var iRa = h('input', { type: 'checkbox', checked: rs.a, on: { change: function () { rs.a = iRa.checked; draw(); } } });
@@ -502,10 +547,19 @@
       wzResume = { i: idx, open: function () { openModal(shell, 'wide'); draw(); } };
       closeModal(); tab = 'equip'; refresh(true); toast('Monte os equipamentos do step e use “↩ Continuar o Step ' + (idx + 1) + '” para voltar');
     }
-    iNome.addEventListener('input', function () { head.textContent = title(); });
+    var discardDraftBt = h('button', { class: 'ghost', on: { click: function () {
+      if (!confirm('Descartar o nome e a instrução ainda não salvos deste step?')) return;
+      iNome.value = cur0.nome || ''; iNota.value = cur0.nota || '';
+      clearNome(); clearNota(); draw();
+    } } }, ['Descartar rascunho']);
+    function draftButtons() {
+      discardDraftBt.hidden = iNome.value === (cur0.nome || '') && iNota.value === (cur0.nota || '');
+    }
+    iNota.addEventListener('input', draftButtons);
+    iNome.addEventListener('input', function () { head.textContent = title(); draftButtons(); });
     iNome.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(stage + 1); } });
     var shell = h('div', { class: 'wz' }, [head, pills, box, msg,
-      h('div', { class: 'row wzfoot' }, [h('button', { class: 'ghost', on: { click: cancel } }, [nw ? 'Cancelar (descarta o step)' : 'Fechar']), h('span', { class: 'grow' }), backBt, nextBt, saveBt])]);
+      h('div', { class: 'row wzfoot' }, [h('button', { class: 'ghost', on: { click: cancel } }, [nw ? 'Cancelar (descarta o step)' : 'Fechar']), nw ? h('button', { class: 'ghost', on: { click: function () { keepNewStep(); closeModal(); } } }, ['Fechar (guarda rascunho)']) : null, discardDraftBt, h('span', { class: 'grow' }), backBt, nextBt, saveBt])]);
     function open() { openModal(shell, 'wide'); draw(); }
     function eqList() {
       var rows = E.SLOTS.filter(function (sl) { return !E.EXTRA_SLOT[sl]; }).map(function (sl) {
@@ -515,7 +569,7 @@
       return h('div', { class: 'wzeqs' }, rows);
     }
     function draw() {
-      head.textContent = title();
+      head.textContent = title(); draftButtons();
       pills.innerHTML = '';
       WZ.forEach(function (n, i) { pills.appendChild(h('button', { class: 'sm' + (i === stage ? ' on' : i < stage ? ' done' : ''), on: { click: function () { go(i); } } }, [h('b', null, [String(i + 1)]), ' ' + n])); });
       box.innerHTML = '';
@@ -611,7 +665,7 @@
       var nm = iNome.value.trim(); if (nm) s.nome = nm; else delete s.nome;
       if (rs.a) s.rsa = 1; else delete s.rsa; if (rs.h) s.rsh = 1; else delete s.rsh;
       b.lv = z; stepSync(); stepsToGuide(); gLv = z; syncHeader(); wzResume = null;
-      closeModal(); save(); refresh(true); toast((nw ? 'Adicionado: ' : 'Atualizado: ') + stTitle(idx));
+      closeModal(); var persisted = save(); if (persisted) { clearNome(); clearNota(); } refresh(persisted); toast(persisted ? (nw ? 'Adicionado: ' : 'Atualizado: ') + stTitle(idx) : 'O navegador não conseguiu salvar este step. O rascunho não foi apagado.');
     }
     open();
     if (stage === 0) setTimeout(function () { try { iNome.focus(); iNome.select(); } catch (e) { } }, 0);
@@ -778,7 +832,7 @@
       return c; }
     var ol = h('ol', { class: 'stlist' });
     S.forEach(function (s, i) {
-      var prev = S[i - 1], p = stepPts(s.ate, s.st), dd = stepDiff(prev, s), sd = stepSkDiff(prev, s), mp = s.map && Y.maps[s.map];
+      var prev = S[i - 1], p = stepPts(s.ate, s.st, s.bonusPts), dd = stepDiff(prev, s), sd = stepSkDiff(prev, s), mp = s.map && Y.maps[s.map];
       var ev = stepEvents(prev, s), drp = stDrop(prev, s).length || skDrop(prev, s).length;
       var sk = h('div', { class: 'stsks' }, sd.map(function (x) { var ch = h('span', { class: 'skchip' + (x.down ? ' down' : '') }, [skillIcon(x.ae), h('b', null, [(x.de ? x.de + '→' : '') + x.lv])]); skTip(ch, x.ae, x.lv || x.de, null); return ch; }));
       ol.appendChild(h('li', { class: 'stit' }, [
@@ -1026,7 +1080,7 @@
       var v = Math.max(1, Math.min(175, +e.target.value || 1)), m = lvForStats(b.stats, 1);
       if (m && v < m) { v = m; toast('Os atributos distribuídos pedem no mínimo o Nv ' + m + ' (tire pontos na aba Status para descer)'); }
       b.lv = v; e.target.value = b.lv; refresh(true); });
-    $('#btnNew').onclick = function () { var lib = libGet(); if (curId && lib[curId] && savedSnap === snap() || confirm('Há alterações não salvas. Começar uma build nova mesmo assim?')) { b = ensure(); curId = null; savedSnap = null; try { localStorage.removeItem(CUR); } catch (e) { } simRes = null; syncHeader(); refresh(true); } };
+    $('#btnNew').onclick = function () { var lib = libGet(); if (curId && lib[curId] && savedSnap === snap() || confirm('Há alterações não salvas. Começar uma build nova mesmo assim?')) { b = ensure(); curId = null; savedSnap = null; draftNewBuild(); try { localStorage.removeItem(CUR); } catch (e) { } simRes = null; syncHeader(); refresh(true); } };
     $('#btnSave').onclick = function () { saveToLib(false); };
     $('#btnLib').onclick = openLib;
     $('#btnTrees').onclick = function () { if ($('#treesPage')) closeTrees(); else openTrees(); };
@@ -1074,7 +1128,7 @@
     openModal(h('div', null, [
       h('h3', null, ['Importar build']), ta, file, err,
       h('div', { class: 'row' }, [
-        h('button', { class: 'pri', on: { click: function () { readCode(ta.value).then(function (o) { b = ensure(o); simRes = null; syncHeader(); refresh(true); closeModal(); toast('Build importada'); }).catch(function (e) { err.textContent = 'Não foi possível ler a build: ' + e.message; }); } } }, ['Importar']),
+        h('button', { class: 'pri', on: { click: function () { readCode(ta.value).then(function (o) { b = ensure(o); curId = null; savedSnap = null; draftNewBuild(); try { localStorage.removeItem(CUR); } catch (x) { } simRes = null; syncHeader(); refresh(true); closeModal(); toast('Build importada'); }).catch(function (e) { err.textContent = 'Não foi possível ler a build: ' + e.message; }); } } }, ['Importar']),
         h('button', { on: { click: closeModal } }, ['Cancelar'])
       ])
     ]));
@@ -1355,11 +1409,18 @@
   }
   function guide() { return b.guides[b.cls] || GC[b.cls] || (GC[b.cls] = defGuide(b.cls)); }
   function gw() { if (!b.guides[b.cls]) b.guides[b.cls] = JSON.parse(JSON.stringify(guide())); return b.guides[b.cls]; }
-  function gSave(redraw) { save(); if (redraw !== false) drawTab(); }
+  function gSave(redraw) { var ok = save(); if (redraw !== false) drawTab(); return ok; }
+  function guideDraftText(field, cls, placeholder, value, commit) {
+    var el = h('textarea', {class:cls, placeholder:placeholder}, [value || '']);
+    var clear = draftField(el, 'guide:' + b.cls + ':' + field, value);
+    el.addEventListener('change', function () { if (commit(el.value)) clear(); });
+    return el;
+  }
+
   // distribuição exata no nível L: segue os passos em ordem; se um passo não fecha, guarda os pontos
   function distAt(plan, L) {
     var st = {}; E.ST.forEach(function (k) { st[k] = 1; });
-    var tot = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0), bud = tot, cur = -1;
+    var tot = E.statPointsTotal(L, b.cls, b.opt) + (b.bonusPts || 0), bud = tot, cur = -1;
     for (var i = 0; i < plan.length; i++) {
       var k = plan[i][0], t = Math.min(E.STAT_MAX, plan[i][1] || 1);
       while (st[k] < t) { var c = E.statCost(st[k]); if (c > bud) break; bud -= c; st[k]++; }
@@ -1371,7 +1432,7 @@
     var st = {}, need = 0, out = []; E.ST.forEach(function (k) { st[k] = 1; });
     plan.forEach(function (p) {
       var k = p[0], t = Math.min(E.STAT_MAX, p[1] || 1); while (st[k] < t) { need += E.statCost(st[k]); st[k]++; }
-      var L = 1; while (L <= 175 && E.statPointsTotal(L, b.cls) + (b.bonusPts || 0) < need) L++;
+      var L = 1; while (L <= 175 && E.statPointsTotal(L, b.cls, b.opt) + (b.bonusPts || 0) < need) L++;
       out.push(L > 175 ? null : L);
     });
     return out;
@@ -1550,7 +1611,7 @@
         h('div', { class: 'hchips' }, [g0.role ? h('span', { class: 'chip lc' }, [g0.role]) : null, h('span', { class: 'chip' }, ['Dificuldade ', dots]),
           h('span', { class: 'chip ' + (custom ? 'ok' : '') }, [custom ? '✎ Guia personalizado' : 'Guia padrão do planner']),
           h('span', { class: 'chip' }, ['Armas: ' + cl.wp.filter(function (w) { return w !== 'Fist'; }).map(function (w) { return Y.weaponNames[w] || w; }).slice(0, 4).join(', ')])]),
-        gEdit ? h('textarea', { class: 'gres', placeholder: 'Resumo da build…', on: { change: function (e) { gw().resumo = e.target.value; gSave(false); } } }, [G.resumo]) : h('p', null, [G.resumo || '']),
+        gEdit ? guideDraftText('resumo', 'gres', 'Resumo da build…', G.resumo, function (v) { gw().resumo = v; return gSave(false); }) : h('p', null, [G.resumo || '']),
         h('div', { class: 'row' }, [
           h('button', { class: gEdit ? 'pri glow' : 'pri', on: { click: function () { gEdit = !gEdit; drawTab(); } } }, [gEdit ? '✓ Concluir edição' : '✎ Editar guia']),
           custom ? h('button', { class: 'ghost', on: { click: function () { if (confirm('Descartar suas edições do guia de ' + cl.n + '?')) { delete b.guides[b.cls]; gSave(); } } } }, ['↺ Restaurar padrão']) : null,
@@ -1578,7 +1639,7 @@
       if (Lv >= cov.ate) return { st: cov.st, tr: cov.tr, src: 'Step ' + (pi + 1) + ' (Nv ' + cov.de + '–' + cov.ate + ')' };
       var pv = S[pi - 1], st = cp(pv && !cov.rsa ? pv.st : st0), tr = cp(pv && !cov.rsh ? pv.tr : {});
       // atributos: com os pontos do nível, sobe um ponto por vez o atributo mais longe do alvo do step
-      var bud = E.statPointsTotal(Lv, b.cls) + (b.bonusPts || 0) - E.statSpent(st);
+      var bud = E.statPointsTotal(Lv, b.cls, b.opt) + (b.bonusPts || 0) - E.statSpent(st);
       for (;;) {
         var bk = null, gap = 0;
         E.ST.forEach(function (k) { var g = (cov.st[k] || 1) - st[k]; if (g > gap && E.statCost(st[k]) <= bud) { gap = g; bk = k; } });
@@ -1612,7 +1673,7 @@
     }
     function lvTip(Lv) {
       var a = lvState(Lv), p = Lv > 1 ? lvState(Lv - 1) : null, ds = stDelta(p || { st: {} }, a).filter(function (x) { return x.d; }), dk = skDelta(p || { tr: {} }, a), ev = Lv > 1 ? evBetween(Lv - 1, Lv) : [];
-      var gain = E.statPointsTotal(Lv, b.cls) - (Lv > 1 ? E.statPointsTotal(Lv - 1, b.cls) : 0);
+      var gain = E.statPointsTotal(Lv, b.cls, b.opt) - (Lv > 1 ? E.statPointsTotal(Lv - 1, b.cls, b.opt) : 0);
       return h('div', { class: 'lvtip' }, [h('b', { class: 'h' }, ['Nv ' + Lv + ' · ' + a.src]),
         ev.length ? h('div', { class: 'evrow' }, evChips(ev)) : null,
         h('small', null, [(Lv > 1 ? '+' + gain + ' pontos de atributo neste nível' : 'pontos iniciais: ' + gain) + ' · diferenças para o Nv ' + (Lv - 1 || 1)]),
@@ -1638,7 +1699,7 @@
       cmpBox.appendChild(h('div', { class: 'gch' }, [h('b', null, ['Diferenças: Nv ', inA, ' → Nv ' + L]), h('small', { class: 'mut' }, [' (' + r.n + ')']), h('span', { class: 'grow' }),
         h('span', { class: 'seg2' }, [mb('prev', 'Nível anterior', 'Compara com o nível logo antes'), S.length ? mb('step', 'Início do step', 'Compara com o nível antes do step que cobre este nível: mostra tudo o que o step já mudou') : null, S.length ? mb('pstep', 'Step anterior', 'Compara com o fim do step anterior') : null])]));
       if (ev.length) cmpBox.appendChild(h('div', { class: 'evrow' }, evChips(ev)));
-      var pa = E.statPointsTotal(A, b.cls) + (b.bonusPts || 0), pb = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0);
+      var pa = E.statPointsTotal(A, b.cls, b.opt) + (b.bonusPts || 0), pb = E.statPointsTotal(L, b.cls, b.opt) + (b.bonusPts || 0);
       cmpBox.appendChild(h('div', { class: 'cgrid' }, dst.map(function (x) {
         return h('div', { class: 'cst' + (x.d > 0 ? ' pos' : x.d < 0 ? ' neg' : '') }, [h('small', null, [STN3[x.k]]), h('span', null, [String(x.a), h('i', null, ['→']), h('b', null, [String(x.b)])]), h('em', null, [x.d ? (x.d > 0 ? '+' : '') + x.d : '='])]);
       }).concat([h('div', { class: 'cst pts' }, [h('small', null, ['Pontos']), h('span', null, [fmt(E.statSpent(sa.st)), h('i', null, ['→']), h('b', null, [fmt(E.statSpent(sb.st))])]), h('em', null, ['de ' + fmt(pa) + ' → ' + fmt(pb)])])])));
@@ -1780,7 +1841,7 @@
           h('span', { class: 'grow' }),
           h('button', { class: 'sm ghost', on: { click: function () { moveIt(gw().maps, i, -1); gSave(); } } }, ['↑']),
           h('button', { class: 'sm ghost', on: { click: function () { moveIt(gw().maps, i, 1); gSave(); } } }, ['↓']),
-          h('textarea', { class: 'gnota', placeholder: 'Comentário do mapa (aparece no “!” para quem abrir o guia)…', on: { change: function (ev) { W.nota = ev.target.value; gSave(); } } }, [e.nota || ''])]));
+          guideDraftText('mapa:' + e.m + ':' + e.de + ':' + e.ate + ':' + i, 'gnota', 'Comentário do mapa (aparece no “!” para quem abrir o guia)…', e.nota, function (v) { W.nota = v; return gSave(); })]));
       }
       return h('div', { class: 'gmap' + (on ? ' on' : '') }, [thumb, body]);
     }
@@ -1866,7 +1927,7 @@
     }
     function drawDist() {
       distBox.innerHTML = '';
-      var a = attrAt(L), tot = E.statPointsTotal(L, b.cls) + (b.bonusPts || 0), used = E.statSpent(a.st), free = tot - used, S = b.steps || [];
+      var a = attrAt(L), tot = E.statPointsTotal(L, b.cls, b.opt) + (b.bonusPts || 0), used = E.statSpent(a.st), free = tot - used, S = b.steps || [];
       distBox.appendChild(h('div', { class: 'dsum' }, [h('span', null, ['Nível ', h('b', null, [String(L)])]), h('span', null, ['Pontos ', h('b', null, [fmt(used) + ' / ' + fmt(tot)])]),
         h('span', { class: free < 0 ? 'bad' : free ? 'warn' : 'ok' }, [free < 0 ? 'faltam ' + fmt(-free) + ' neste nível' : free ? fmt(free) + ' livres' : 'tudo distribuído'])]));
       distBox.appendChild(h('div', { class: 'tip' }, ['Fonte: ' + a.src + '.']));
@@ -1944,19 +2005,25 @@
   }
   function tabStatus(t) {
     t.appendChild(stageBar());
-    var left = R.ptsTotal - R.ptsUsed, est = R.ptsUsedMax > R.ptsUsed, SM = E.STAT_MAX;
+    var left = R.ptsTotal - R.ptsUsed, SM = E.STAT_MAX;
     var c = h('div', { class: 'card' }, [h('h3', null, ['Atributos base'])]);
-    c.appendChild(h('div', { class: 'row' }, [h('b', { class: left < 0 ? 'bad' : est && R.ptsTotal - R.ptsUsedMax < 0 ? 'warn' : 'ok', title: est ? 'Acima de ' + E.STAT_EST + ' o jogo cobra entre 32 e 36 pontos por ponto. O aviso de pontos a mais só aparece quando nem o menor valor cabe.' : '' }, ['Pontos restantes: ' + (est ? (R.ptsTotal - R.ptsUsedMax) + ' a ' + left : left)]), h('span', { class: 'mut' }, ['(' + ptsUsedTxt() + ')']),
+    c.appendChild(h('div', { class: 'row' }, [h('b', { class: left < 0 ? 'bad' : 'ok' }, ['Pontos restantes: ' + left]), h('span', { class: 'mut' }, ['(' + ptsUsedTxt() + ')']),
       h('label', { class: 'inl' }, ['Pontos extras ', h('input', { class: 'num', type: 'number', value: b.bonusPts, on: { change: function (e) { b.bonusPts = +e.target.value || 0; refresh(true); } } })]),
       h('button', { on: { click: function () { E.ST.forEach(function (k) { b.stats[k] = 1; }); refresh(true); } } }, ['Zerar'])]));
+    if (E.statOriginSelectable(b.cls)) c.appendChild(h('label', { class: 'inl', title: 'O Aprendiz T. começa com 52 pontos a mais. Se o seu personagem veio da origem normal, selecione Aprendiz normal.' }, ['Origem dos atributos ',
+      h('select', { on: { change: function (e) { b.opt.statOrigin = e.target.value; refresh(true); } } }, [
+        h('option', { value: 't', selected: b.opt.statOrigin !== 'normal' }, ['Aprendiz T. (+52)']),
+        h('option', { value: 'normal', selected: b.opt.statOrigin === 'normal' }, ['Aprendiz normal'])
+      ])
+    ]));
     E.ST.forEach(function (k) {
       var inp = h('input', { type: 'number', min: 1, max: SM, value: b.stats[k], on: { change: function (e) { b.stats[k] = Math.max(1, Math.min(SM, +e.target.value || 1)); fitStatLv(k); refresh(true); } } });
-      var bonus = (R[k] - b.stats[k]), nc = E.statCost(b.stats[k]), nx = E.statCostMax(b.stats[k]);
+      var bonus = (R[k] - b.stats[k]), nc = E.statCost(b.stats[k]);
       c.appendChild(h('div', { class: 'stat' }, [
         h('b', null, [STN[k]]),
         h('button', { on: { click: function () { if (b.stats[k] > 1) { b.stats[k]--; refresh(true); } } } }, ['−']), inp,
         h('button', { on: { click: function () { if (b.stats[k] < SM) { b.stats[k]++; fitStatLv(k); refresh(true); } } } }, ['+']),
-        h('span', { class: 'mut' }, [(b.stats[k] >= SM ? 'máximo (' + SM + ')' : 'próximo: ' + (nx > nc ? nc + ' a ' + nx + ' pts (estimativa)' : nc + ' pts')) + ' · equipamento ' + (bonus >= 0 ? '+' : '') + bonus + ' = ' + R[k]])
+        h('span', { class: 'mut' }, [(b.stats[k] >= SM ? 'máximo (' + SM + ')' : 'próximo: ' + nc + ' pts') + ' · equipamento ' + (bonus >= 0 ? '+' : '') + bonus + ' = ' + R[k]])
       ]));
     });
     t.appendChild(c);
@@ -4064,7 +4131,7 @@
     var lib = libGet();
     if (!(curId && lib[curId] && savedSnap === snap()) && !confirm('Abrir “' + d.t + '”? A build atual tem alterações não salvas e será substituída.')) return;
     destBuild(d).then(function (o) {
-      b = o; curId = null; savedSnap = null; try { localStorage.removeItem(CUR); } catch (e) { }
+      b = o; curId = null; savedSnap = null; draftNewBuild(); try { localStorage.removeItem(CUR); } catch (e) { }
       simRes = null; closeModal(); syncHeader(); refresh(); updateState(); goTab('guide'); toast('Build de ' + ((TUT[d.tutor] || {}).n || 'tutor') + ' aberta');
     }, function (e) { toast('Não foi possível abrir a build: ' + e.message); });
   }
@@ -4575,8 +4642,9 @@
     try { b = m && !/^[zjyx]/.test(m[1]) ? ensure(fromCode(decodeURIComponent(m[1]))) : load(); } catch (e) { b = load(); if (m) setTimeout(function () { toast('Link inválido ou incompleto: abrindo a build salva neste navegador'); }, 300); }
     // depois de lido, o link sai da barra de endereço: reabrir a aba não sobrescreve as alterações feitas depois
     function dropHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
-    if (m && !/^[zjyx]/.test(m[1])) dropHash();
-    if (m && /^[zjyx]/.test(m[1])) readCode(m[1]).then(function (o) { b = ensure(o); simRes = null; syncHeader(); refresh(true); dropHash(); toast('Build do link carregada'); })
+    function draftOnLink() { curId = null; savedSnap = null; draftNewBuild(); try { localStorage.removeItem(CUR); } catch (e) { } }
+    if (m && !/^[zjyx]/.test(m[1])) { draftOnLink(); dropHash(); }
+    if (m && /^[zjyx]/.test(m[1])) readCode(m[1]).then(function (o) { b = ensure(o); draftOnLink(); simRes = null; syncHeader(); refresh(true); dropHash(); toast('Build do link carregada'); })
       .catch(function (e) { dropHash(); toast('Link inválido (' + ((e && e.message) || 'erro') + '): abrindo a build salva neste navegador'); });
     try { var cid = localStorage.getItem(CUR), e = cid && libGet()[cid]; if (e) { curId = cid; savedSnap = JSON.stringify(ensure(e.b)); } } catch (x) { }
     initHeader(); syncHeader(); recompute(); drawStats(); drawTab(); updateState(); undoInit();

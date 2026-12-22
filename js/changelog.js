@@ -4,6 +4,20 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.8-hf1', d: '2026-12-22', t: 'Pontos de atributo e rascunhos locais',
+    g: [
+      ['Atributos', [
+        'O custo de atributos segue o cliente até 130, sem faixa estimada.',
+        'Super Aprendiz, Justiceiro e Ninja mantêm os 52 pontos da origem Aprendiz T. Aprendiz e a linha Taekwon têm opção de origem normal para personagens antigos.',
+        'A lista de steps mostra os pontos extras do próprio step.'
+      ]],
+      ['Rascunhos', [
+        'Nome e instrução de um step voltam ao reabrir ou recarregar a página. O Guia também recupera resumo e comentários de mapa em edição.',
+        'Rascunhos de steps ficam neste navegador e só entram no Link e no Exportar depois de salvar o step.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.8', d: '2026-12-22', t: 'Rebalanceamento de dezembro e Labirinto da Neblina',
     g: [
       ['Dados do jogo', [
