@@ -2193,7 +2193,7 @@
       var c = Y.itemById[cid]; if (!c) return;
       var isG = i >= cards.length && i < cards.length + gems.length, rows = fxList(isG ? E.gemFx(c) : c.fx, ctx);
       var ttl = (isG ? 'Gema: ' : i >= cards.length ? 'Encantamento: ' : 'Carta: ') + c.n;
-      if (!rows.length && !(c.fx && c.fx.length)) { var ds = c.f || (Y.citemsF || {})[c.id]; if (ds) rows = [{ t: String(ds).slice(0, 160) }]; }
+      if (!rows.length && !(c.fx && c.fx.length)) { var ds = itemDescription(c); if (ds) rows = [{ t: descriptionPreview(ds, 160) }]; }
       blocks.push(fxBlock(ttl, rows, isG ? 'gem' : i >= cards.length ? 'enc' : 'crd', used));
     });
     if (it.jl) {
@@ -2214,13 +2214,21 @@
     var leg = Object.keys(FXK).filter(function (k) { return used[k]; }).map(function (k) { return h('span', { class: 'k-' + k }, ['● ' + FXK[k]]); });
     return h('div', { class: 'ifxbox' }, [h('div', { class: 'ifxt' }, ['Efeitos atuais'])].concat(blocks.length ? blocks : [h('div', { class: 'ifxn' }, ['Nenhum efeito ativo.'])], leg.length > 1 ? [h('div', { class: 'ifxleg' }, leg)] : []));
   }
+  function itemDescription(it) {
+    var curated = String(it.f || '').trim(), client = String((Y.citemsF || {})[it.id] || '').trim();
+    var official = String((Y.itemDescriptions || {})[it.id] || '').trim();
+    return official || curated || client || String((Y.gdesc || {})[it.id] || '').trim();
+  }
+  function descriptionPreview(desc, n) {
+    return desc.length <= n ? desc : desc.slice(0, n).trimEnd() + '…';
+  }
   function itemTip(it, e, sl) {
-    var rar = e ? Y.bonus.rarities[e.rar || 0] : null, d = [];
+    var rar = e ? Y.bonus.rarities[e.rar || 0] : null, d = [], desc = itemDescription(it);
     if (it.a) d.push('ATQ ' + it.a); if (it.ma) d.push('ATQM ' + it.ma); if (it.d) d.push('DEF ' + it.d); if (it.md) d.push('MDEF ' + it.md);
     if (it.wl) d.push('Arma nv ' + it.wl); if (it.lv) d.push('Nv ' + it.lv); if (it.wt) d.push('Peso ' + it.wt);
     return h('div', { class: 'itip' }, [h('div', { class: 'ith' }, [itemIcon(it.id, 'ico lg'), h('span', null, [h('b', { style: rar ? 'color:' + rar.color : '' }, [(e && e.ref ? '+' + e.ref + ' ' : '') + it.n + (it.sl && !hasSlTxt(it) ? ' [' + it.sl + ']' : '')]), h('small', null, [(it.w ? (Y.weaponNames[it.w] || it.w) + ' · ' : '') + d.join(' · ')])])]),
       it.cl ? h('div', { class: 'tip' }, [cliTag(it), it.cf ? ' Lido do cliente do jogo.' : ' Está no cliente do jogo, mas não na wiki: confira se existe no YggIdle.']) : null,
-      (it.f || (Y.citemsF || {})[it.id]) ? h('div', { class: 'tip idesc' }, [String(it.f || Y.citemsF[it.id]).slice(0, 420)]) : null,
+      desc ? h('div', { class: 'tip idesc' }, [descriptionPreview(desc, 420)]) : null,
       e && sl ? itemFxTip(it, e, sl) : null,
       it.j ? h('div', { class: 'tip', style: 'opacity:.75' }, ['Classes: ' + (Array.isArray(it.j) ? it.j.join(', ') : it.j)]) : null]);
   }
@@ -2575,17 +2583,32 @@
         if (it.w) d.push(Y.weaponNames[it.w] || it.w);
         var cb = opts.cmp ? h('button', { class: 'sm ghost cmpb', title: 'Comparar com o equipado', on: { click: function (ev) { ev.stopPropagation(); cmpShow(cmpBox, opts.cmp, it); } } }, ['⇄']) : null;
         var row = h('div', { class: 'it', on: { click: function () { onPick(it); closeModal(); } } }, [h('span', { class: 'mcell' }, [opts.mon ? h('span', { class: 'mbox' }, [mobImg(it.id)]) : h('span', { class: 'eqi sm' }, [itemIcon(it.id)]), h('span', null, [it.n]), opts.mon ? null : idTag(it), cliTag(it)]), h('span', { class: 'mut' }, [d.join(' · ')]), cb]);
-        if (!opts.mon) tipOn(row, function () { return itemTip(it); });
+        if (!opts.mon) {
+          tipOn(row, function () { return itemTip(it); });
+          row.appendChild(h('button', { class:'sm ghost', title:'Descrição completa de ' + it.n,
+            on:{click:function(ev) {
+              ev.stopPropagation(); hideTip();
+              var trigger = ev.currentTarget, desc = itemDescription(it);
+              var details = h('div', null, [h('h3', null, [it.n]), idTag(it),
+                h('div', {class:'tip idesc'}, [desc || 'Descrição não disponível nas fontes do Planner.']),
+                h('div', {class:'row'}, [h('button', {on:{click:function() {
+                  openModal(picker); trigger.focus();
+                }}}, ['Voltar à lista'])])]);
+              openModal(details);
+              details.querySelector('button').focus();
+            }}}, ['Descrição']));
+        }
         if (opts.cmp) row.addEventListener('mouseenter', function () { cmpShow(cmpBox, opts.cmp, it); });
         box.appendChild(row);
       });
       if (!n) box.appendChild(h('div', { class: 'it mut' }, ['Nenhum resultado']));
     }
     q.addEventListener('input', fill); chk.addEventListener('change', fill); cli.addEventListener('change', fill); fill();
-    openModal(h('div', null, [h('h3', null, [title]), q, cmpBox,
+    var picker = h('div', null, [h('h3', null, [title]), q, cmpBox,
       opts.usable === false ? null : h('label', { class: 'inl' }, [chk, 'Somente usáveis pela classe e nível atual']),
       hasCli ? h('label', { class: 'inl', title: 'Itens que estão no cliente do jogo (jogo.yggidle.com.br) mas não na wiki. Podem não existir no servidor: cabe a você decidir.' }, [cli, 'Incluir itens que só estão no cliente do jogo (não confirmados na wiki)']) : null,
-      box, h('div', { class: 'row' }, [h('button', { on: { click: closeModal } }, ['Cancelar']), opts.clear ? h('button', { on: { click: function () { onPick(null); closeModal(); } } }, ['Remover']) : null])]));
+      box, h('div', { class: 'row' }, [h('button', { on: { click: closeModal } }, ['Cancelar']), opts.clear ? h('button', { on: { click: function () { onPick(null); closeModal(); } } }, ['Remover']) : null])]);
+    openModal(picker);
     setTimeout(function () { q.focus(); }, 30);
   }
   var JLR = ['Comum', 'Incomum', 'Rara', 'Épica'];
@@ -2662,6 +2685,8 @@
     if (it.a) info.push('ATQ ' + it.a); if (it.ma) info.push('ATQM ' + it.ma); if (it.d) info.push('DEF ' + it.d); if (it.md) info.push('MDEF ' + it.md); if (it.wl) info.push('Arma nv ' + it.wl); if (it.sl) info.push(it.sl + ' slot(s)'); if (it.wt) info.push('Peso ' + it.wt);
     if (it.only) info.push('só no ' + E.SLOT_NAMES[it.only].replace(/^Sombrio: a/, 'Sombrio: A'));
     c.appendChild(h('div', { class: 'tip' }, [info.join(' · ')]));
+    var desc = itemDescription(it);
+    if (desc) c.appendChild(h('details', null, [h('summary', null, ['Descrição completa']), h('div', {class:'tip idesc'}, [desc])]));
     (it.fx || []).forEach(function (f) {
       var txt = f.t || Object.keys(f.s || {}).map(function (k) { return lblKey(k) + ' ' + (f.s[k] > 0 ? '+' : '') + f.s[k]; }).join(', ');
       c.appendChild(fxLine(f, txt));
@@ -4783,8 +4808,6 @@
     var dv = $('#dver'), V = Y.dataVer; if (dv && V && V.gerado) { var dd = V.gerado.split('-'); dv.textContent = ' · dados de ' + dd[2] + '/' + dd[1] + '/' + dd[0]; dv.title = 'Data em que os dados (itens, monstros, mapas, árvores) foram gerados por tools/regen.py' + (V.jogo ? ' · versão dos dados da interface do jogo: ' + V.jogo : ''); }
     var fl = $('#chlogLink'); if (fl && !$('#tourLink')) { var tl = h('a', { href: '#', id: 'tourLink', on: { click: function (e) { e.preventDefault(); tourStart(); } } }, ['Como usar']); fl.parentNode.insertBefore(tl, fl.nextSibling); fl.parentNode.insertBefore(document.createTextNode(' · '), tl); }
     tourMaybe();
-    // descrições dos itens do cliente (só aparecem nos detalhes do item): carregam depois da primeira tela
-    setTimeout(function () { var sc = document.createElement('script'); sc.src = 'data/citems_f.js?v=' + VERSION; document.body.appendChild(sc); }, 400);
   }
   init();
 })();
