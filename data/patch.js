@@ -16,6 +16,52 @@ window.YGG = window.YGG || {};
     if (it.f) it.f = it.f.replace(/(Tempo de conjura\u00e7\u00e3o fixo\s*)-70\s*%/gi, '$1-1 segundo');
   });
 
+  // Evento do Guardião: https://yggidle.online/natal e notas de 02/12 e 04/12.
+  (Y.items || []).forEach(function (it) {
+    if (it.id === 1282130) {
+      it.cf = 1; // Confirmado no catálogo oficial do evento.
+      it.fx = [
+        {c:{event:'natal2026'}, s:{expPct:5, expCaos:5, dmgBoth:5}},
+        {c:{event:'natal2026'}, t:'SP recuperado com Morango +100% (consumo por uso não simulado).'}
+      ];
+      it.f = 'Enquanto o evento está ativo, aumenta em 5% a EXP, a EXP do Caos e o dano físico e mágico. Morango recupera o dobro de SP. Após o evento, não concede bônus.';
+      it.origin = 'Recompensa rara do Guardião das Almas. Fora do evento, continua equipável como visual.';
+    } else if (it.id === 400758 || it.id === 400759) {
+      it.cf = 1; // Confirmado no catálogo oficial do evento.
+      it.sl = 1;
+      it.fx = (it.fx || []).filter(function (f) {
+        return !(f.c && f.c.set && f.c.set.some(function(g) { return g.indexOf('Ovo de Antônio') !== -1; }));
+      }).map(function (f) {
+        if (f.t === 'EXP recebida de monstros +3%.') return {c:f.c,s:{expPct:3}};
+        if (it.id === 400759 && f.t === 'Conjuração fixa -0,3 segundos adicional.') return {c:f.c,s:{castFixSec:-0.3}};
+        return f;
+      });
+      it.fx.push({c:{petId:1282129},t:'Ao causar dano físico ou mágico, 2% de chance de converter 5% do dano em HP e SP (proc não simulado).'});
+      var comum = 'A cada 3 refinos: +3% de EXP de monstros. A partir de +15: −10% de pós-conjuração. ';
+      var magico = 'A cada 2 refinos: +15 ATQM. No +7: −15% de conjuração variável e −0,2 s de fixa. No +9: +20% de dano mágico de todas as propriedades. No +11: +20% de dano mágico contra todos os tamanhos. No +13: reduz a conjuração fixa em mais 0,3 s. ';
+      var fisico = 'A cada 2 refinos: +15 ATQ. No +7: +10 CRIT e +10 de acerto perfeito. No +9: +15% de dano físico corpo a corpo e à distância. No +11: +20% de dano físico contra todos os tamanhos. No +13: −0,5 s de conjuração fixa e −10% de variável. ';
+      it.f = comum + (it.id === 400759 ? magico : fisico) + 'Com Antônio em Lealdade Alta, há 2% de chance, por golpe físico ou mágico, de recuperar ao mesmo tempo HP e SP, cada um em 5% do dano causado.';
+      it.origin = 'Recompensa épica do Guardião das Almas. Aceito pelo Combinador Midgardiano, não pelo Cubo Dimensional.';
+    }
+  });
+  // Complemento ao ovo do cliente; separado dos dados gerados dos pets.
+  Y.petPatch = Object.assign({}, Y.petPatch, {1282129:{
+    origin:'Guardião das Almas: 1% de chance base por Antonio derrotado, para quem mais causou dano nele.',
+    t:[
+      'HP máx. e SP máx. +10%.',
+      'Dano físico e mágico contra todas as raças +5%.',
+      'Dano físico: 10% de chance de usar Provocar Nv. 10 em si.',
+      'Dano mágico: 10% de chance de usar Enlouquecedor Nv. 5 em si.',
+      'Professor T. e Feiticeiro T.: fora da Yggball, qualquer golpe tem 10% de chance de ativar Amplificação Mística Nv. 10 em vez de Provocar ou Enlouquecedor.',
+      'Com Rifle do Inverno Eterno: fora da Yggball, qualquer golpe tem 10% de chance de ativar Enlouquecedor Nv. 5 no lugar dos demais efeitos.',
+      'Na Yggball, a ativação do efeito do Antônio segue a regra especial da montaria.',
+      'Com um Gorro Felino: 2% de chance de recuperar HP e SP em 5% do dano causado.',
+      'As ativações por chance estão descritas, mas não entram na simulação.'
+    ],
+    fx:[
+      {c:null,s:{hpPct:10,spPct:10,'dmgRace:*:Phys':5,'dmgRace:*:Magic':5}}
+    ]
+  }});
   var FIS = 'Ao realizar ataques físicos, básicos ou de habilidade';
   function proc(t) { return { c: { proc: FIS }, t: t }; }
 

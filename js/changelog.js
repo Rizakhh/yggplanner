@@ -4,6 +4,19 @@
 window.YGG = window.YGG || {};
 YGG.changelog = [
   {
+    v: '0.4.8-hf2', d: '2026-12-24', t: 'Itens e recompensas de Natal',
+    g: [
+      ['Equipamentos e mascote', [
+        'Gorros Felinos Poderoso e Mágico com encaixe de carta, refinos e descrição do conjunto com Antônio.',
+        'Gorro de Natal com os bônus de evento, estimados até 06/01 pelo calendário oficial, e visual preservado depois.',
+        'Ovo de Antônio com bônus de Lealdade Alta. Ativações por chance são descritas, mas não entram no cálculo.'
+      ]],
+      ['Recompensas', [
+        'Equipamentos → Comum tem uma seção com os prêmios do Guardião das Almas por raridade e o drop do Ovo. Prêmios que não são equipamentos ficam como referência.'
+      ]]
+    ]
+  },
+  {
     v: '0.4.8-hf1', d: '2026-12-22', t: 'Pontos de atributo e rascunhos locais',
     g: [
       ['Atributos', [

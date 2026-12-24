@@ -2455,6 +2455,7 @@
       h('span', null, [h('small', null, ['Peso']), h('b', { class: R.weight > R.maxWeight ? 'bad' : '' }, [fmt(R.weight) + ' / ' + fmt(R.maxWeight)])])]));
     t.appendChild(win);
     t.appendChild(eqHelp());
+    if (eqMode === 'base') t.appendChild(christmasRewards());
     if (eqMode === 'base' || eqMode === 'shadow') {
       var gb = h('button', { title: 'Gera um comando @item3 por equipamento para criar os itens no jogo' }, ['Comandos do jogo']);
       gb.addEventListener('click', function () { openGameCmds(eqMode === 'shadow' ? SHD_SLOTS : CMD_SLOTS); });
@@ -2488,8 +2489,31 @@
     d.addEventListener('toggle', function () { if (!d.open) { UI.eqHelp = 0; uiSave(); } });
     return d;
   }
+  function christmasRewards() {
+    var wiki = 'https://yggidle.online/wiki/itens/';
+    var groups = [
+      ['Épico (2%)', [[400759,'Gorro Felino Mágico [1]','gorro-felino-magico'],[400758,'Gorro Felino Poderoso [1]','gorro-felino-poderoso'],[1280744,'Ascensão de Marabô','ascensao-de-marabo'],[7086,'Símbolo do Deus-Sol','simbolo-do-deus-sol']]],
+      ['Raro (18%)', [[1282130,'[Visual] Gorro de Natal','visual-gorro-de-natal'],[1280661,'Chave Divina ×4','chave-divina'],[1280666,'Chave de Marabô ×4','chave-de-marabo'],[1280414,'Presente do Amdarais','presente-do-amdarais'],[1280447,'Caixa Alfheim','caixa-alfheim'],[1280625,'Caixa de Rockridge','caixa-de-rockridge'],[0,'10 milhões de zeny'],[0,'5 milhões de Caos']]],
+      ['Comum (80%)', [[1280433,'Tesouro Escondido da Chefenia T4','tesouro-escondido-da-chefenia-tier-4'],[1280403,'Caixa Midgardian I T4','caixa-midgardian-i-tier-4'],[1280407,'Caixa Midgardian II T4','caixa-midgardian-ii-tier-4'],[0,'2,5 milhões de zeny'],[0,'1 milhão de Caos']]],
+      ['Drop do Antonio', [[1282129,'Ovo de Antônio','ovo-de-antonio']]]
+    ];
+    var d = h('details', {class:'card eqhelp natal-rewards'}, [h('summary', null, ['Natal: recompensas do Guardião das Almas'])]);
+    d.appendChild(h('p', {class:'tip'}, ['As chances por raridade valem a partir de 10% da média do canal se o Guardião for derrotado. Com pelo menos 1% da média, mas sem cumprir essas condições, o prêmio é Comum.']));
+    groups.forEach(function (g) {
+      var list = [];
+      g[1].forEach(function (x, i) {
+        if (i) list.push(' · ');
+        list.push(x[0] ? h('a',{href:wiki+x[0]+'/'+x[2],target:'_blank',rel:'noopener noreferrer'},[x[1]]) : x[1]);
+      });
+      d.appendChild(h('p', {class:'tip'}, [h('b', null, [g[0]+': '])].concat(list)));
+    });
+    d.appendChild(h('p',{class:'tip'},['Gorros e mascote podem ser equipados; materiais, caixas e moedas são apenas referências. ',h('a',{href:'https://yggidle.online/natal',target:'_blank',rel:'noopener noreferrer'},['Página oficial do evento'])]));
+    d.appendChild(h('p',{class:'tip'},['Também há um ticket para o sorteio de 500 de Cash. O grupo com mais dano recebe o Brasão do Guardião das Almas, apenas visual.']));
+    return d;
+  }
   // ----- Pets (mascotes): o equipado sempre conta com o bônus da Lealdade Alta -----
-  var petById = {}; (Y.pets || []).forEach(function (p) { petById[p.id] = p; });
+  var pets = (Y.pets || []).map(function (p) { return Object.assign({}, p, (Y.petPatch || {})[p.id] || {}); });
+  var petById = {}; pets.forEach(function (p) { petById[p.id] = p; });
   var petQ = '';
   function petKey(p) { return (p.n + ' ' + p.id + ' ' + p.egg + ' ' + p.t.join(' ')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function petPanel() {
@@ -2499,11 +2523,12 @@
       return h('div', { class: 'petc' + (on ? ' on' : '') }, [
         h('div', { class: 'peth' }, [itemIcon(p.id), h('span', { class: 'petn' }, [h('b', null, [p.n, ' ', idTag(p)]), h('small', null, [p.egg + (p.food ? ' · come ' + p.food : '')])]),
           h('button', { class: on ? 'on' : '', title: on ? 'Tirar o pet' : 'Equipar este pet (bônus da Lealdade Alta)', on: { click: function () { b.pet = on ? 0 : p.id; refresh(true); } } }, [on ? 'Remover' : 'Equipar'])]),
+        p.origin ? h('div', {class:'tip'}, [p.origin]) : null,
         h('div', { class: 'pett' }, [h('small', null, ['Lealdade Alta'])].concat(p.t.map(function (l) { return h('div', null, [l]); })))]);
     }
     function draw() {
       var qq = petQ.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-      var res = (Y.pets || []).filter(function (p) { return !qq || qq.split(/\s+/).every(function (w) { return petKey(p).indexOf(w) >= 0; }); });
+      var res = pets.filter(function (p) { return !qq || qq.split(/\s+/).every(function (w) { return petKey(p).indexOf(w) >= 0; }); });
       cnt.textContent = res.length + ' pet' + (res.length === 1 ? '' : 's'); box.innerHTML = '';
       res.forEach(function (p) { box.appendChild(card(p, p.id === b.pet)); });
       if (!res.length) box.appendChild(h('div', { class: 'tip' }, ['Nenhum pet encontrado.']));
@@ -2648,6 +2673,8 @@
     if (!c) return '';
     var out = [];
     if (c.proc) out.push(c.proc);
+    if (c.petId === 1282129) out.push('Com Antônio na Lealdade Alta');
+    if (c.event === 'natal2026') out.push('Durante o evento (previsto até 06/01/2027)');
     if (c.set) out.push('Conjunto com ' + c.set.map(function (g) { return g.join(' ou '); }).join(' + '));
     if (c.sum) out.push((c.sum === 'conjunto' ? 'Refinos do conjunto somando' : 'Refinos ' + (/^(da|do|de|das|dos) /.test(c.sum) ? '' : 'de ') + c.sum.replace(/\s*somando$/, '') + ' somando') + ' +' + c.r + ' ou mais');
     else if (c.rx) out.push(/somando$/.test(c.rx) ? 'Refinos de ' + c.rx + ' +' + c.r + ' ou mais' : 'Refino ' + (/^(da|do|de) /.test(c.rx) ? '' : 'de ') + c.rx + ' +' + c.r + ' ou mais');
@@ -2701,6 +2728,7 @@
       c.appendChild(fxLine(f, txt));
     });
     // sombrio / visual: só refino (sombrio) e linhas próprias do item
+    if (it.origin) c.appendChild(h('div', {class:'tip'}, [it.origin]));
     if (E.EXTRA_SLOT[sl]) {
       if (E.EXTRA_SLOT[sl] === 'shadow') {
         var mxr = it.jl ? 15 : 20, sr2 = h('select', { on: { change: function (ev) { e.ref = +ev.target.value; refresh(true); } } });

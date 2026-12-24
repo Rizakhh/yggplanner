@@ -134,6 +134,12 @@
     if (!c) return 1;
     var b = ctx.b;
     if (c.proc || c.unk) return 0;
+    if (c.petId && +b.pet !== c.petId) return 0;
+    if (c.event === 'natal2026') {
+      // Estimativa por data civil de Brasília; o evento não publicou a hora de corte dos bônus.
+      var dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+      if (dia < '2026-12-02' || dia > '2027-01-06') return 0;
+    }
     if (c.zone2 && c.zone2.split('|').indexOf(b.opt.zone2) < 0) return 0;
     if (c.lowDepthNoAsc) {
       var dep = Number(b.opt.sombrioDepth || 0);
