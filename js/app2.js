@@ -797,11 +797,11 @@
     if (j != null && o2.steps[j]) { stepApply(o2, o2.steps[j]); o2.stp = j; o2 = ensure(o2); }
     return { o: o2, r: E.compute(o2), rot: (o2.sim && o2.sim.rot) || [] };
   }
-  function cmpSim(x) {
+  function cmpSim(x, xpMult) {
     var S = b.sim, mon = Y.monById[S.mon]; if (!mon || !x) return null;
     var cfg = { mon: mon, n: S.n, rot: x.rot, farm: S.farm, maxT: S.maxT, mobDelay: S.mobDelay, mobEle: S.mobEle, weaponEle: S.weaponEle || 'Neutro', tcCombo: !!S.tcCombo, healPs: S.healPs, spRegen: S.spRegen, seed: 12345 };
     var o = D.simulate(x.r, x.o, cfg, false), ex = (mon.exp || 0) * (mon.lv > 0 ? expPct(x.o.lv, mon.lv) : 100) / 100;
-    return { dps: o.dps, t: o.win ? o.t : null, dead: o.dead, xph: o.win ? ex * (S.n || 1) / (o.t + (S.mobDelay || 1.5)) * 3600 : 0, mon: mon };
+    return { dps: o.dps, t: o.win ? o.t : null, dead: o.dead, xph: o.win ? ex * (S.n || 1) / (o.t + (S.mobDelay || 1.5)) * 3600 * xpMult : 0, mon: mon };
   }
   function openCompare() {
     stepSync();
@@ -813,7 +813,7 @@
     function draw() {
       out.innerHTML = '';
       var A = cmpBuild(cmpSel.a), B = cmpBuild(cmpSel.b); if (!A || !B) return;
-      var sa = cmpSim(A), sb = cmpSim(B);
+      var xpMult = expMult(), sa = cmpSim(A, xpMult), sb = cmpSim(B, xpMult);
       function atq(r) { return r.batk * 2 + r.wAtkBase + r.refAtk + r.equipAtk; }
       var M = [['Nível', function (x) { return x.o.lv; }], ['Classe', function (x) { return (Y.classById[x.o.cls] || {}).n; }, 't'],
         ['FOR / AGI / VIT', function (x) { return x.o.stats.str + ' / ' + x.o.stats.agi + ' / ' + x.o.stats.vit; }, 't'], ['INT / DES / SOR', function (x) { return x.o.stats.int + ' / ' + x.o.stats.dex + ' / ' + x.o.stats.luk; }, 't'],
@@ -835,7 +835,7 @@
       }
       out.appendChild(tb);
       if (!sa) out.appendChild(h('div', { class: 'tip' }, ['Escolha um alvo na aba Simulação para comparar também dano, tempo para matar e EXP por hora.']));
-      out.appendChild(h('div', { class: 'tip' }, ['As builds da biblioteca usam a rotação delas; os steps desta build usam a rotação atual da aba Simulação. EXP/h: EXP base do alvo × % pelo nível ÷ (tempo para matar + busca).']));
+      out.appendChild(h('div', { class: 'tip' }, ['As builds da biblioteca usam a rotação delas; os steps desta build usam a rotação atual da aba Simulação. EXP/h: EXP base do alvo × % pelo nível ÷ (tempo para matar + busca), com o mesmo multiplicador dos Steps (×' + fmt(xpMult, 2) + ') nos dois lados.']));
     }
     draw();
     openModal(h('div', null, [h('h3', null, ['Comparar builds e steps']),
@@ -2186,7 +2186,7 @@
     var ctx = { b: b, ref: e.ref || 0, names: (R.G && R.G.names) || {}, refs: (R.G && R.G.refs) || {}, grade: e.grade || 0, self: E.norm ? E.norm(it.n) : '' }, blocks = [], used = {};
     blocks.push(fxBlock(it.n, fxList(it.fx, ctx), 'base', used));
     var cs = E.cardSlot(sl, e);
-    var cards = (e.cards || []).filter(function (cid) { return cid && E.cardFits(cs, cid); }),
+    var cards = (e.cards || []).filter(function (cid) { return cid && E.cardFits(cs, cid, undefined, e.id); }),
       gems = (e.gem || []).map(function (cid, gi) { return cid && E.cardFits(cs, cid, gi) ? E.gemId(cid) : 0; }).filter(Boolean),
       ench = E.canEnch(it) ? (e.ench || []).filter(function (cid) { return cid && Y.itemById[cid] && Y.itemById[cid].s === 'ench'; }) : [];
     cards.concat(gems, ench).forEach(function (cid, i) {
@@ -2354,7 +2354,10 @@
     (e.lines || []).slice(0, Y.bonus.rarities[rar].max).forEach(function (L) {
       if (!L || !L.t || !L.v) return;
       var t = E.BT[L.t], id = optId(L), nm = t ? t.n.replace(/ %$/, '') + (L.p ? ' (' + (STN[L.p] || L.p) + ')' : '') : L.t;
-      if (!inPool(L.t, sl)) warn.push(nm + ': fora da pool deste item no jogo, o comando vai falhar com esta linha');
+      if (!inPool(L.t, sl, e.id)) {
+        if (it.affixPool === 'caster' && t && t.f === 'p') warn.push(nm + ': não sai em novos sorteios. O valor antigo foi preservado; ATQ transferido não é reajustado ao tier. Aceitação pelo comando não verificada.');
+        else warn.push(nm + ': fora da pool deste item no jogo, o comando vai falhar com esta linha');
+      }
       if (!id) { warn.push(nm + ': não existe no comando, fica de fora'); return; }
       if (seen[id]) { warn.push(nm + ': linha repetida, o comando aceita uma vez por item (fica de fora)'); return; }
       seen[id] = 1;
@@ -2367,7 +2370,13 @@
     if (it.cl && !it.cf) warn.push('item só encontrado no cliente do jogo, pode não existir no servidor');
     if (it.jl && SHD_SLOTS.indexOf(sl) >= 0) warn.push('não vem pelo comando: linhas do item');
     // encaixes: cartas, depois gemas; encantamento de batina sempre no 2º encaixe
-    var cs = (e.cards || []).slice(0, Math.max(it.sl || 0, 0)).map(function (c) { return c || 0; });
+    var cs = (e.cards || []).slice(0, Math.max(it.sl || 0, 0)).map(function (c) {
+      if (c && !E.cardFits(E.cardSlot(sl, e), c, undefined, e.id)) {
+        warn.push(itemLabel(c) + ': encaixe incompatível, fica de fora do comando.');
+        return 0;
+      }
+      return c || 0;
+    });
     while (cs.length && !cs[cs.length - 1]) cs.pop();  // as cartas ficam no encaixe em que estão; gemas vêm logo depois
     cs = cs.concat(E.eqGems(sl, e)); // id da gema do jogo (builds antigas com a carta no encaixe são convertidas)
     var en = E.canEnch(it) ? (e.ench || []).filter(Boolean) : [];
@@ -2523,8 +2532,8 @@
       return it.c === 'a' && it.s === ty && E.itemFits(sl, it);
     });
   }
-  function cardsFor(sl, gem, gslot) {
-    return Y.items.filter(function (it) { return E.cardFits(sl, it, gem ? gslot : undefined); });
+  function cardsFor(sl, gem, gslot, itemId) {
+    return Y.items.filter(function (it) { return E.cardFits(sl, it, gem ? gslot : undefined, itemId); });
   }
   function idTag(it) { return h('span', { class: 'iid', title: 'ID do item' }, ['#' + it.id]); }
   // ----- comparador: atributos da build com o item da lista no lugar do equipado (mesmo refino; sem cartas e bônus aleatórios) -----
@@ -2738,8 +2747,11 @@
       e.cards = e.cards || [];
       for (var i = 0; i < nsl; i++) (function (i) {
         c.appendChild(h('div', { class: 'row' }, [h('span', { class: 'mut' }, ['Slot ' + (i + 1)]),
-          h('button', { on: { click: function () { pickerModal(cardsFor(E.cardSlot(sl, e), false), 'Carta (slot ' + (i + 1) + ')', function (x) { e.cards[i] = x ? x.id : 0; refresh(true); }, { clear: true, usable: false }); } } }, [e.cards[i] ? h('span', { class: 'mcell' }, [itemIcon(e.cards[i]), itemLabel(e.cards[i])]) : 'Escolher carta'])]));
+          h('button', { on: { click: function () { pickerModal(cardsFor(E.cardSlot(sl, e), false, undefined, e.id), 'Carta (slot ' + (i + 1) + ')', function (x) { e.cards[i] = x ? x.id : 0; refresh(true); }, { clear: true, usable: false }); } } }, [e.cards[i] ? h('span', { class: 'mcell' }, [itemIcon(e.cards[i]), itemLabel(e.cards[i])]) : 'Escolher carta'])]));
       })(i);
+    }
+    if ((e.cards || []).some(function (id) { return id && Y.itemById[id] && Y.itemById[id].onlyItem && !E.cardFits(E.cardSlot(sl, e), id, undefined, e.id); })) {
+      c.appendChild(h('div', { class: 'tip warn' }, ['Gema zodiacal incompatível: só funciona nas Botas do ArchAngeling. O encaixe salvo foi preservado e não entra no cálculo.']));
     }
     if (E.GEM_SLOTS[sl]) {
       c.appendChild(h('div', { class: 'row' }, [h('b', null, ['Gemas']), h('span', { class: 'tip' }, ['1 carta normal + 1 de miniboss/MVP. Gemas não contam para combos de cartas.'])]));
@@ -2774,7 +2786,11 @@
   function clampLines(e) { (e.lines || []).forEach(function (L) { if (!L.t) return; var r = E.lineRange(L.t, e.rar, e.tier); if (r) L.v = Math.max(r[0], Math.min(r[1], L.v || r[1])); }); }
   // pool do item no jogo: alguns bônus só saem em certas peças (ex.: Pós-conjuração só no elmo do meio, armadura e acessório)
   function slotGrp(sl) { return sl === 'accL' || sl === 'accR' ? 'acc' : sl; }
-  function inPool(tid, sl) { var t = E.BT[tid]; return !t || !t.slots || t.slots.indexOf(slotGrp(sl)) >= 0; }
+  function inPool(tid, sl, itemId) {
+    var t = E.BT[tid], it = Y.itemById[itemId];
+    if (t && it && it.affixPool === 'caster' && t.f === 'p') return false;
+    return !t || !t.slots || t.slots.indexOf(slotGrp(sl)) >= 0;
+  }
   function offPoolText(t) {
     if (t.id === 'afterCast') return 'Não sai no drop desta peça. No drop e no Reroll Dimensional, a pós-conjuração está limitada a elmo do meio, armadura e acessório. No Planner, o bônus serve apenas para simular.';
     return 'Não sai no drop desta peça. Confira se há um método de transferência, Reroll ou Encantador Dimensional aplicável; a Pedra Dimensional não garante que a peça aceite este bônus.';
@@ -2802,11 +2818,11 @@
     ['p', 'm', 'n'].forEach(function (f) {
       var og = h('optgroup', { label: Y.bonus.families[f] });
       typesForSlot(sl).filter(function (x) { return x.f === f && E.lineRange(x.id, e.rar, e.tier); }).forEach(function (x) {
-        var ok = inPool(x.id, sl); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? null : offPoolText(x) }, [(x.id === 'afterCast' ? x.n.split(' (')[0] : x.n) + (ok ? '' : ' (fora do drop)')]));
+        var ok = inPool(x.id, sl, e.id); og.appendChild(h('option', { value: x.id, selected: x.id === L.t, class: ok ? '' : 'offpool', title: ok ? null : offPoolText(x) }, [(x.id === 'afterCast' ? x.n.split(' (')[0] : x.n) + (ok ? '' : ' (fora do drop)')]));
       });
       ts.appendChild(og);
     });
-    var off = t && !inPool(L.t, sl);
+    var off = t && !inPool(L.t, sl, e.id);
     if (off) { ts.classList.add('offpool'); ts.title = offPoolText(t); ts.setAttribute('aria-describedby', 'bonus-source-' + i); }
     var row = h('div', { class: 'line' + (off ? ' offline' : '') }, [ts]);
     var offNote = off ? bonusSourceTip(t, i) : null;
@@ -3592,9 +3608,9 @@
   var CX = Y.caosX || null, CXM = (CX && CX.mec) || {};
   if (CX) {
     CA.asc = CX.asc; CA.ia = CX.ia;
-    // O cliente v114 ainda traz os valores antigos do Justiceiro Yang.
+    // Os clientes v114/v120 ainda trazem os valores antigos do Justiceiro Yang.
     // Notas oficiais de 18/12: https://yggidle.online/atualizacoes/patch-notes-18-12-1-7
-    if (+CX.versao === 114) {
+    if ([114, 120].indexOf(+CX.versao) !== -1) {
       var gunYang114 = CA.asc.find(function (a) { return a.k === 'GUNSLINGER'; });
       if (gunYang114) {
         var tiers114 = gunYang114.l.yang;
@@ -3702,6 +3718,22 @@
       if (bb.cls === 'cha' && m.mecanica === 37) add(B, 'tigerAlwaysCombo', 1);
       if (bb.cls === 'cha' && m.mecanica === 83) add(B, 'noSizePen', 1);
       if (bb.cls === 'hpr' && m.mecanica === 76) add(B, 'uninterrupt', 1);
+    }
+    if (CX && +CX.versao === 120) {
+      // Aplicar apenas partes inequívocas do rebalanceamento; procs incompletos ficam só na descrição.
+      var v120Names = {406:'Impacto Meteoro', 212:'Apunhalar', 2211:'Meteoro Escarlate',
+        2450:'Maldição de Jormungand', 2447:'Pó de Diamante', 2448:'Implosão Tóxica'};
+      var n120 = v120Names[m.skill];
+      if (bb.cls === 'asx' && slot === 3 && m.mecanica === 4 && m.skill === 406) add(B, 'skill:' + n120, m.pct);
+      if (bb.cls === 'sta' && m.skill === 212) {
+        if (m.mecanica === 25) add(B, 'afterCastSecSk:' + n120, m.ms / 1000);
+        if (m.mecanica === 19) add(B, 'areaSetSk:' + n120, m.area * m.area);
+      }
+      if (bb.cls === 'hwz' && m.skill === 2211 && m.mecanica === 3) add(B, 'cooldownSk:' + n120, m.ms / 1000);
+      if (bb.cls === 'pro' && m.mecanica === 4 && [2450,2447,2448].indexOf(m.skill) !== -1) add(B, 'skill:' + n120, m.pct);
+      if ((bb.cls === 'hwz' && m.mecanica === 17 && (m.origens || []).indexOf(2214) !== -1) ||
+          (bb.cls === 'sg' && m.mecanica === 12 && m.porSegundo) ||
+          (bb.cls === 'sta' && m.mecanica === 17 && m.porMilRaid)) return;
     }
     if (m.arma === 'rifleInverno' && (!bb.eq.weapon || bb.eq.weapon.id !== 1280623)) return;
     var AC_MEC = { 9: 1, 12: 1, 17: 1, 21: 1, 54: 1 };

@@ -105,7 +105,7 @@ window.YGG = window.YGG || {};
   P('grimtooth', 'Dente do Sombrio (Grimtooth)', 5, lin(100, 20), { a: 3, r: 'r', sp: [3, 0], w: ['Katar', 'Dagger'], d: 0.5 });
   P('cross', 'Cruz de Veneno (Cross Impact)', 5, lin(450, 50), { h: 3, sp: [20, 0], w: ['Katar', 'Dagger'], cr: 1 });
   P('meteor', 'Tempestade de Meteoros (Meteor Assault)', 10, lin(200, 40), { a: 9, e: 'Neutro', sp: [20, 0], d: 1 });
-  P('backstab', 'Golpe nas Costas (Back Stab)', 10, lin(200, 40), { h: 2, w: ['Dagger'], sp: [16, 0], cr: 1 });
+  P('backstab', 'Apunhalar (Back Stab)', 10, lin(200, 40), { h: 2, w: ['Dagger'], sp: [16, 0], cr: 1 });
   P('raid', 'Ataque Surpresa (Sightless Mind)', 5, lin(250, 50), { a: 9, sp: [10, 0], e: 'Neutro' });
   P('envenom', 'Envenenar (Envenom)', 10, lin(100, 15), { sp: [12, 0], e: 'Veneno' });
   P('tripleattack', 'Ataque Triplo (Triple Attack)', 5, lin(300, 50), { h: 3, w: ['Dagger', 'Katar', '1hSword'], sp: [10, 0], r: 'r', cr: 1 });
@@ -227,8 +227,8 @@ P('huumaranka', 'Turbilhão de Pétalas (Huuma Ranka)', 10, lin(0, 150), { ae: '
   fix('demonstration', { m: lin(0, 50), h: 10, ph: 1 });                   // 50% x nível por golpe, 10 golpes
   fix('sonicblow', { m: lin(200, 100) });                                  // 300% a 1.200%
   fix('meteor', { m: lin(200, 100), bl: 1 });                              // 300% a 1.200% x Nível de Base / 100
-  fix('backstab', { m: lin(300, 40), h: 1 });                              // 340% a 700%
-  fix('raid', { m: lin(100, 40), cr: 1 });                                 // 140% a 300%
+  fix('backstab', { m: lin(300, 40), h: 1, hl: 'dagger2', splitHits: 1, d: 0.5, cd: 0.5 });  // dano total dividido em dois com adaga
+  fix('raid', { m: lin(0, 320), cr: 1, a: 81, d: 0.6, cd: 0.15 });  // v.23/12; Surpreendido does not increase this hit
   fix('desperado', { m: lin(50, 50), h: 4, ph: 1 });                       // 100% a 550% por tiro; ~36% dos 10 tiros acertam o alvo
   fix('spread', { m: lin(600, 30), sf: { dex: 0.004, agi: 0.004 } });      // 630% a 900% x (1 + (DES + AGI) / 250)
   fix('tracking', { m: lin(200, 100), a: 25 });                            // 300% a 1.200%, área 5x5
@@ -239,7 +239,7 @@ P('huumaranka', 'Turbilhão de Pétalas (Huuma Ranka)', 10, lin(0, 150), { ae: '
   fix('tornado', { m: lin(160, 20), max: 7 });                             // 180% a 300%
   fix('heel', { m: lin(160, 20), max: 7 });                                // 180% a 300%
   fix('counter', { m: lin(190, 30), max: 7 });                             // 220% a 400%
-  fix('fatalmenace', { ph: 1, hl: 'dagger2' });                            // 120% a 1.200%, golpes dobram com adaga
+  fix('fatalmenace', { m: lin(0, 200), ad: {agi: 1}, aLv: [9,9,9,9,9,25,25,25,25,49], ph: 1, hl: 'dagger2' });  // sem Ameaca; com Ameaca: 250% x Nv + AGI
   fix('rushstrike', { m: lin(0, 1750), ph: 1 });                           // 1.750% a 8.750% por golpe, 7 golpes
   fix('triplelaser', { m: lin(650, 1150), ph: 1 });                        // 1.800% a 6.400% por raio, 3 raios
 

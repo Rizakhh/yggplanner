@@ -139,7 +139,7 @@
     var isMagic = s && s.k === 'm';
     var ratio = s ? ratioFull(R, s, lv, o) : 100;
     // hl ou ph: a % é por golpe; senão é o total dividido entre os golpes
-    var perHitRatio = s && (s.hl || s.ph) ? ratio : ratio / hits;
+    var perHitRatio = s && (s.hl || s.ph) && !s.splitHits ? ratio : ratio / hits;
     var res = { hits: hits, isMagic: isMagic, atkEle: atkEle, eleMult: eleMult, ratio: ratio };
     if (isMagic) {
       var mdefEff = Math.max(0, mon.mdef * (1 - Math.min(100, (B['ignMdef:' + (isBoss ? 'Boss' : 'Normal')] || 0) + (B['ignMdef:all'] || 0) + (B['ignMdef:race:' + mon.race] || 0)) / 100));

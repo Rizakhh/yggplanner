@@ -1,0 +1,51 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+const entry = fs.existsSync(path.join(root,'next.html')) ? 'next.html' : 'index.html';
+const ctx = { console, setTimeout };
+ctx.window = ctx;
+vm.createContext(ctx);
+for (const [, src] of fs.readFileSync(path.join(root,entry),'utf8').matchAll(/<script[^>]*src="([^"?]+)/g)) {
+  if (!/app2?\.js$|^https?:/.test(src)) vm.runInContext(fs.readFileSync(path.join(root,src),'utf8'),ctx,{filename:src});
+}
+const Y=ctx.YGG, {E,D}=Y;
+const b=E.newBuild(); b.cls='hpr'; b.lv=100;
+const R=E.compute(b);
+assert.equal(Y.dataVer.jogo,'120');
+assert.equal(Y.caosX.versao,120);
+const nn=(job,side,node)=>Y.caosX.asc.find(a=>a.k===job).l[side][node-1];
+assert.ok(nn('HIGH_WIZARD','ying',3).m.some(m=>m.skill===2211&&m.ms===-4800));
+assert.ok(nn('ASSASSIN_CROSS','yang',3).m.some(m=>m.skill===406&&m.pct===100));
+assert.ok(nn('PROFESSOR','yang',1).m.filter(m=>m.mecanica===4&&m.pct===50).length===3);
+assert.ok(nn('STAR_GLADIATOR','yang',1).m.some(m=>m.porSegundo===3));
+assert.ok(nn('STALKER','yang',2).e.some(e=>e[0]===11&&e[1]===50));
+const n=(id)=>Y.itemById[id];
+assert.ok(!n(13035).fx.some(f=>f.s?.hpPct||f.s?.hit));
+for(const id of [13034,28704]) {
+ const q=n(id);
+ assert.ok(q.fx.some(f=>f.s?.aspdPct===10&&f.c?.set));
+ assert.ok(q.fx.some(f=>f.s?.['skill:Impacto Meteoro']===50&&f.c?.lowDepthNoAsc));
+ assert.ok(!q.fx.some(f=>f.t?.includes('[Destruidor de Almas]')));
+}
+assert.ok(n(540109).fx.some(f=>f.s?.['skill:Patada Voadora']===120&&f.c?.lowDepthNoAsc));
+assert.equal(D.ratioFull(R,Y.skills.judex,5),2500);
+assert.equal(D.ratioFull(R,Y.skills.adoramus,10),1850);
+assert.equal(D.costOf(Y.skills.judex,1),23);
+assert.equal(Y.skills.judex.fc,0.5);
+assert.equal(Y.skills.judex.d,0.5);
+assert.equal(D.ratio(Y.skills.feriralvo,5,{wtype:'Rifle'}),2500);
+assert.equal(D.ratio(Y.skills.feriralvo,5,{wtype:'Revolver'}),1875);
+assert.equal(Y.itemById[13217].ele,'Água');
+assert.equal(Y.itemById[300266].s,'body');
+const armor = Y.items.find(i=>i.c==='a'&&i.s==='body'&&i.sl>0&&!i.fx);
+assert.ok(armor);
+b.eq.body=E.newEq(armor.id);
+const clean=E.compute(b);
+b.eq.body.cards=[300266];
+b.eq.body.gem=[0,1281726];
+assert.equal(E.compute(b).B.hpPct-(clean.B.hpPct||0),15);
+assert.equal(Y.itemById[1281727].noStack,Y.itemById[1280228].noStack);
+console.log('OK: v120, Judex, Adoramus, Ferir Alvo, munições e Espadachim/Dragão.');

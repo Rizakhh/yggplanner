@@ -222,9 +222,10 @@
   function canEnch(it) { return !!it && /^Batina Angelical /.test(it.n); }
   // carta/gema só vale no tipo de slot de origem (carta de armadura só na armadura etc.).
   // gi: undefined = encaixe de carta; 0 = gema normal; 1 = gema de miniboss/MVP.
-  function cardFits(sl, cid, gi) {
+  function cardFits(sl, cid, gi, itemId) {
     var c = typeof cid === 'object' ? cid : Y.itemById[gi === undefined ? cid : gemId(cid)];
     if (!c || (c.c !== 'k' && c.c !== 'g') || !CARD_TYPE[sl] || c.s !== CARD_TYPE[sl]) return false;
+    if (c.onlyItem && itemId != null && c.onlyItem !== itemId) return false;
     if (c.c === 'g' && c.card && !c.only) { var cc = Y.itemById[c.card]; if (cc && cc.only && cc.only !== sl) return false; }
     if (c.only && c.only !== sl) return false; // ex.: Carta Geodoliant só no Acessório Direito
     if (gi === undefined) return c.c === 'k';
@@ -259,7 +260,7 @@
   }
   // slot que decide as cartas: arma na mão esquerda recebe cartas de arma
   function cardSlot(sl, e) { return sl === 'shield' && e && isLeftWeapon(sl, e.id) ? 'weapon' : sl; }
-  function eqCards(sl, e) { var cs = cardSlot(sl, e); return (e.cards || []).filter(function (cid) { return cardFits(cs, cid); }); }
+  function eqCards(sl, e) { var cs = cardSlot(sl, e); return (e.cards || []).filter(function (cid) { return cardFits(cs, cid, undefined, e.id); }); }
   // gema de carta: mantém os efeitos da carta, mas perde os de conjunto (combo com outro item ou carta)
   function gemFx(c) {
     if (!c) return [];
@@ -383,7 +384,7 @@
     var main = R.ranged ? R.dex : R.str, other = R.ranged ? R.str : R.dex;
     R.batk = Math.floor((main * 10 + Math.floor(other * 10 / 5) + Math.floor(R.luk * 10 / 3) + Math.floor(lv * 10 / 4)) / 10) + 5 * R.pow;
     // ATQ da arma
-    R.wAtkBase = Math.floor(base.wAtk * (1 + (B.weaponAtkPct || 0) / 100)) + (base.ammoAtk && wtype === 'Bow' ? base.ammoAtk : 0);
+    R.wAtkBase = Math.floor(base.wAtk * (1 + (B.weaponAtkPct || 0) / 100)) + (B.weaponAtkFlat || 0) + (base.ammoAtk && wtype === 'Bow' ? base.ammoAtk : 0);
     R.refAtk = base.refAtk; R.refOver = base.refOver;
     R.equipAtk = (B.atk || 0);
     R.patk = Math.floor(R.pow / 3) + Math.floor(R.con / 5) + (B.patk || 0);
